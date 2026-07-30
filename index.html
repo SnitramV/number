@@ -651,12 +651,17 @@
 
                 <!-- Biblioteca -->
                 <section id="library-section" class="library-section">
-                <div class="library-layout">
+                <div class="library-layout" id="library-layout">
+                    <!-- Botão para reexpandir sidebar quando recolhida -->
+                    <button id="btn-expand-sidebar" class="btn-expand-sidebar" title="Mostrar playlists">▶ Playlists</button>
                     <!-- Playlist Sidebar -->
                     <aside id="playlist-sidebar" class="playlist-sidebar">
                         <div class="playlist-sidebar-header">
                             <h3>Playlists</h3>
-                            <button id="btn-new-playlist" class="btn-new-playlist" title="Nova playlist">+ Nova</button>
+                            <div class="playlist-sidebar-header-actions">
+                                <button id="btn-new-playlist" class="btn-new-playlist" title="Nova playlist">+ Nova</button>
+                                <button id="btn-toggle-sidebar" class="btn-toggle-sidebar" title="Recolher barra de playlists" aria-expanded="true">◀</button>
+                            </div>
                         </div>
                         <p class="sidebar-active-name" id="sidebar-active-playlist">
                             Ativa: <strong id="active-playlist-name">Nenhuma</strong>
@@ -698,6 +703,11 @@
                         <div class="library-content">
                             <!-- Playlist Tab -->
                             <div id="playlist-list" class="library-list active" data-tab-content="playlists">
+                                <div id="playlist-active-toolbar" class="playlist-active-toolbar hidden">
+                                    <button type="button" id="btn-smart-sort-playlist" class="btn-smart-sort" title="Organiza por BPM, tom e energia (vizinho mais próximo)">
+                                        ✨ Ordenação Inteligente
+                                    </button>
+                                </div>
                                 <table class="library-table" id="playlist-table">
                                     <thead>
                                         <tr>
@@ -829,13 +839,14 @@
                         <div class="shortcut-item"><kbd>O</kbd> Sync</div>
                         <div class="shortcut-item"><kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> Hot Cues 1-4</div>
                         <div class="shortcut-item"><kbd>B</kbd> <kbd>N</kbd> <kbd>M</kbd> <kbd>,</kbd> Hot Cues 5-8</div>
-                        <div class="shortcut-item"><kbd>7</kbd>-<kbd>0</kbd> Loop Automático</div>
+                        <div class="shortcut-item"><kbd>7</kbd>-<kbd>0</kbd> <kbd>-</kbd> <kbd>=</kbd> Loop Automático</div>
                         <div class="shortcut-item"><kbd>Y</kbd> Loop In</div>
                         <div class="shortcut-item"><kbd>P</kbd> Loop Out</div>
                     </div>
                     <div class="shortcuts-column">
                         <h3>Geral</h3>
-                        <div class="shortcut-item"><kbd>Espaço</kbd> Crossfader centro</div>
+                        <div class="shortcut-item"><kbd>Espaço</kbd> Play/Pause deck ativo</div>
+                        <div class="shortcut-item"><kbd>Home</kbd> Crossfader centro</div>
                         <div class="shortcut-item"><kbd>←</kbd> <kbd>→</kbd> Mover crossfader</div>
                         <div class="shortcut-item"><kbd>Tab</kbd> Alternar modo</div>
                         <div class="shortcut-item"><kbd>?</kbd> Atalhos</div>
@@ -920,6 +931,44 @@
                         </div>
                     </div>
                     <div class="setting-group">
+                        <h3>Atalhos de Teclado</h3>
+                        <div class="setting-item">
+                            <label>
+                                <input type="checkbox" id="setting-global-shortcut" checked>
+                                Teclado global (Espaço pausa/toca com app em segundo plano — Electron)
+                            </label>
+                        </div>
+                        <div id="shortcuts-settings-list" class="shortcuts-settings-list"></div>
+                        <button type="button" id="btn-reset-shortcuts" class="btn-secondary">Restaurar atalhos padrão</button>
+                    </div>
+                    <div class="setting-group">
+                        <h3>Spotify</h3>
+                        <p class="setting-hint">Importe playlists e Liked Songs. Toca offline só faixas que existirem na biblioteca local.</p>
+                        <div class="setting-item">
+                            <label for="spotify-client-id">Client ID (Spotify Developer Dashboard)</label>
+                            <input type="text" id="spotify-client-id" class="text-input" placeholder="Seu Client ID" autocomplete="off">
+                            <p class="setting-hint-small">Redirect URI: <code>http://127.0.0.1:4387/callback</code></p>
+                        </div>
+                        <div class="setting-item spotify-status-row">
+                            <span id="spotify-status" class="spotify-status disconnected">Desconectado</span>
+                        </div>
+                        <p id="spotify-stats" class="spotify-stats">Nenhuma sincronização ainda</p>
+                        <p id="spotify-offline-hint" class="spotify-offline-hint hidden">Sem internet — exibindo playlists em cache</p>
+                        <div class="setting-item spotify-actions">
+                            <button type="button" id="btn-spotify-connect" class="btn-spotify">Conectar Spotify</button>
+                            <button type="button" id="btn-spotify-sync" class="btn-secondary">Sincronizar tudo</button>
+                            <button type="button" id="btn-spotify-disconnect" class="btn-secondary">Desconectar</button>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <h3>Backup</h3>
+                        <div class="setting-item backup-actions">
+                            <button type="button" id="btn-export-backup" class="btn-secondary">Exportar backup (.json)</button>
+                            <button type="button" id="btn-import-backup" class="btn-secondary">Importar backup</button>
+                            <input type="file" id="backup-file-input" accept=".json,application/json" hidden>
+                        </div>
+                    </div>
+                    <div class="setting-group">
                         <h3>Assistente IA</h3>
                         <div class="setting-item">
                             <label>Nível de Dicas</label>
@@ -947,12 +996,20 @@
 
     <!-- ===== SCRIPTS (load order matters) ===== -->
     <script src="js/utils.js"></script>
+    <script src="js/storage.js"></script>
     <script src="js/audio-engine.js"></script>
     <script src="js/deck.js"></script>
+    <script src="js/audio-analysis-core.js"></script>
+    <script src="js/audio-analysis.js"></script>
+    <script src="js/track-markers.js"></script>
     <script src="js/mixer.js"></script>
     <script src="js/effects.js"></script>
     <script src="js/waveform.js"></script>
     <script src="js/ui.js"></script>
+    <script src="js/shortcuts.js"></script>
+    <script src="js/backup.js"></script>
+    <script src="js/spotify-matcher.js"></script>
+    <script src="js/spotify.js"></script>
     <script src="js/library.js"></script>
     <script src="js/playlists.js"></script>
     <script src="js/automix.js"></script>

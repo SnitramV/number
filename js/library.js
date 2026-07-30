@@ -103,33 +103,34 @@ MixMaster.Library = class Library {
         try {
             const arrayBuffer = await file.arrayBuffer();
             const audioBuffer = await this.app.engine.decodeAudio(arrayBuffer);
-
-            // Análise rápida de BPM e key (sem criar cadeia de áudio extra)
-            const tempDeck = new MixMaster.Deck(this.app.engine, 'temp');
-            await tempDeck.loadTrack(audioBuffer, file.name);
-            const bpm = tempDeck.bpm;
-            const key = tempDeck.key;
-            const energy = tempDeck.energy || 0.5;
-            tempDeck.destroy();
+            const analysis = await MixMaster.audioAnalysis.analyze(audioBuffer);
 
             const track = {
                 id: this.nextId++,
-                name: file.name.replace(/\.[^.]+$/, ''), // Remove extensão
+                name: file.name.replace(/\.[^.]+$/, ''),
                 fullName: file.name,
-                bpm,
-                key,
+                bpm: analysis.bpm,
+                key: analysis.key,
                 duration: audioBuffer.duration,
-                energy,
+                energy: analysis.energy || 0.5,
                 audioBuffer: audioBuffer,
-                file: file
+                file: file,
+                filePath: file._electronPath || null,
+                analysis
             };
 
             this.tracks.push(track);
             this._renderTrackList();
 
-            // Registrar no gerenciador de playlists
             if (this.app.playlists) {
                 this.app.playlists._registerTrack(track);
+            }
+
+            if (this.app.spotify && MixMaster.SpotifyMatcher) {
+                const matched = MixMaster.SpotifyMatcher.rematchAll(this.app);
+                if (matched > 0) {
+                    MixMaster.Utils.showNotification(`${matched} faixa(s) Spotify casada(s) com arquivo local`, 'success');
+                }
             }
 
             // Ocultar drop zone se há tracks
@@ -193,6 +194,7 @@ MixMaster.Library = class Library {
             const tr = document.createElement('tr');
             tr.className = 'library-row';
             tr.dataset.trackId = track.id;
+            tr.draggable = true;
 
             // Cor de energia
             const energyColor = track.energy > 0.7 ? '#ff2d55' :
@@ -233,6 +235,16 @@ MixMaster.Library = class Library {
                 this._loadTrackToDeck(track, 'A');
             });
 
+            tr.addEventListener('dragstart', (e) => {
+                MixMaster.UI.setTrackDragData(e.dataTransfer, track.id);
+                tr.classList.add('dragging');
+                MixMaster.UI.notifyTrackDragStart(track.id);
+            });
+
+            tr.addEventListener('dragend', () => {
+                tr.classList.remove('dragging');
+            });
+
             tbody.appendChild(tr);
         });
     }
@@ -249,7 +261,16 @@ MixMaster.Library = class Library {
             // Garante que qualquer reprodução anterior neste deck pare antes de carregar
             if (deck.isPlaying) deck.stop();
 
-            await deck.loadTrack(track.audioBuffer, track.fullName);
+            if (this.app.trackMarkers && deck.buffer && deck.fileName) {
+                this.app.trackMarkers.saveFromDeck(deck);
+            }
+
+            await deck.loadTrack(track.audioBuffer, track.fullName, track.analysis);
+
+            if (this.app.trackMarkers) {
+                this.app.trackMarkers.restoreToDeck(deck, deckId);
+            }
+
             this.app.waveform.setDeck(deckId, deck);
             this.app.waveform.renderOverview(deckId);
             this.addToHistory(track);
@@ -260,7 +281,6 @@ MixMaster.Library = class Library {
 
             if (this.app.ui) {
                 this.app.ui._updateDeckInfo(deckId);
-                this.app.ui._updateHotCueButtons(deckId);
             }
 
             if (autoPlay) {

@@ -1,9 +1,23 @@
-const { app, BrowserWindow, ipcMain, dialog, Menu, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, globalShortcut } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const { SpotifyAuth } = require('./spotify-auth');
+const { SpotifyApi } = require('./spotify-api');
 
 let mainWindow = null;
+let spotifyAuth = null;
+let spotifyApi = null;
 const isDev = process.argv.includes('--dev');
+
+function getSpotifyCachePath() {
+    return path.join(app.getPath('userData'), 'spotify-cache.json');
+}
+
+function initSpotify() {
+    const userData = app.getPath('userData');
+    spotifyAuth = new SpotifyAuth(userData);
+    spotifyApi = new SpotifyApi(spotifyAuth);
+}
 
 function createWindow() {
     const iconPath = path.join(__dirname, '..', 'assets', 'icon.png');
@@ -181,7 +195,140 @@ ipcMain.handle('storage:load', async () => {
 ipcMain.handle('app:getVersion', () => app.getVersion());
 ipcMain.handle('app:isDesktop', () => true);
 
-app.whenReady().then(createWindow);
+function unregisterGlobalShortcut() {
+    globalShortcut.unregisterAll();
+}
+
+function registerGlobalPlayPause(accelerator) {
+    unregisterGlobalShortcut();
+    if (!accelerator) return { ok: true };
+    try {
+        const ok = globalShortcut.register(accelerator, () => {
+            if (mainWindow && !mainWindow.isFocused()) {
+                mainWindow.webContents.send('global-shortcut-playpause');
+            }
+        });
+        return { ok };
+    } catch (err) {
+        return { ok: false, error: err.message };
+    }
+}
+
+function bindingToAccelerator(binding) {
+    if (!binding?.key) return null;
+    const parts = [];
+    (binding.modifiers || []).forEach(m => {
+        if (m === 'ctrl') parts.push('CommandOrControl');
+        if (m === 'alt') parts.push('Alt');
+        if (m === 'shift') parts.push('Shift');
+    });
+    let key = binding.key;
+    if (key === ' ') key = 'Space';
+    else if (key.length === 1) key = key.toUpperCase();
+    parts.push(key);
+    return parts.join('+');
+}
+
+ipcMain.handle('shortcuts:setGlobal', async (_event, binding) => {
+    const accelerator = bindingToAccelerator(binding);
+    return registerGlobalPlayPause(accelerator);
+});
+
+// IPC: Spotify OAuth e API
+ipcMain.handle('spotify:setClientId', async (_event, clientId) => {
+    if (!spotifyAuth) initSpotify();
+    return spotifyAuth.setClientId(clientId);
+});
+
+ipcMain.handle('spotify:getClientId', async () => {
+    if (!spotifyAuth) initSpotify();
+    return spotifyAuth.getClientId();
+});
+
+ipcMain.handle('spotify:getStatus', async () => {
+    if (!spotifyAuth) initSpotify();
+    return spotifyAuth.getStatus();
+});
+
+ipcMain.handle('spotify:startAuth', async () => {
+    if (!spotifyAuth) initSpotify();
+    return spotifyAuth.startAuth();
+});
+
+ipcMain.handle('spotify:logout', async () => {
+    if (!spotifyAuth) initSpotify();
+    return spotifyAuth.logout();
+});
+
+ipcMain.handle('spotify:request', async (_event, apiPath, options) => {
+    if (!spotifyApi) initSpotify();
+    return spotifyApi.request(apiPath, options || {});
+});
+
+ipcMain.handle('spotify:getPlaylists', async () => {
+    if (!spotifyApi) initSpotify();
+    return spotifyApi.getUserPlaylists();
+});
+
+ipcMain.handle('spotify:getPlaylistTracks', async (_event, playlistId) => {
+    if (!spotifyApi) initSpotify();
+    return spotifyApi.getPlaylistTracks(playlistId);
+});
+
+ipcMain.handle('spotify:getLikedTracks', async () => {
+    if (!spotifyApi) initSpotify();
+    return spotifyApi.getLikedTracks();
+});
+
+ipcMain.handle('spotify:getAudioFeatures', async (_event, trackIds) => {
+    if (!spotifyApi) initSpotify();
+    return spotifyApi.getAudioFeatures(trackIds);
+});
+
+ipcMain.handle('spotify:cacheSave', async (_event, data) => {
+    const filePath = getSpotifyCachePath();
+    try {
+        fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+        return { ok: true };
+    } catch (err) {
+        return { ok: false, error: err.message };
+    }
+});
+
+ipcMain.handle('spotify:cacheLoad', async () => {
+    const filePath = getSpotifyCachePath();
+    try {
+        if (fs.existsSync(filePath)) {
+            return { ok: true, data: JSON.parse(fs.readFileSync(filePath, 'utf8')) };
+        }
+        return { ok: true, data: null };
+    } catch (err) {
+        return { ok: false, error: err.message };
+    }
+});
+
+ipcMain.handle('backup:saveFile', async (_event, json, defaultName) => {
+    const result = await dialog.showSaveDialog(mainWindow, {
+        defaultPath: defaultName,
+        filters: [{ name: 'JSON', extensions: ['json'] }]
+    });
+    if (result.canceled || !result.filePath) return { ok: false, canceled: true };
+    try {
+        fs.writeFileSync(result.filePath, json, 'utf8');
+        return { ok: true, path: result.filePath };
+    } catch (err) {
+        return { ok: false, error: err.message };
+    }
+});
+
+app.on('will-quit', () => {
+    unregisterGlobalShortcut();
+});
+
+app.whenReady().then(() => {
+    initSpotify();
+    createWindow();
+});
 
 app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();

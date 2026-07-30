@@ -10,6 +10,8 @@ MixMaster.UI = class UI {
         this.mode = 'beginner'; // 'beginner' or 'advanced'
         this.vuAnimationId = null;
         this.knobElements = {};
+        this.isScrubbing = false;
+        this._scrubDeck = null;
     }
 
     init() {
@@ -20,9 +22,13 @@ MixMaster.UI = class UI {
             this._bindEffectControls();
             this._bindModeToggle();
             this._bindOverlays();
+            this._bindSeekControls();
             this._bindKeyboardShortcuts();
             this._initKnobVisuals();
             this._bindKnobDrag();
+            this._bindTooltips();
+            this._bindDeckDropZones();
+            this._bindSidebarToggle();
             this._startVUMeters();
             this._startJogWheelAnimation();
             this._applyMode();
@@ -51,9 +57,16 @@ MixMaster.UI = class UI {
                 try {
                     loadBtn.classList.add('loading');
                     loadBtn.innerHTML = '<span class="load-icon">⏳</span> CARREGANDO...';
+                    if (this.app.trackMarkers && deck.buffer && deck.fileName) {
+                        this.app.trackMarkers.saveFromDeck(deck);
+                    }
                     const arrayBuffer = await file.arrayBuffer();
                     const audioBuffer = await this.app.engine.decodeAudio(arrayBuffer);
                     await deck.loadTrack(audioBuffer, file.name);
+
+                    if (this.app.trackMarkers) {
+                        this.app.trackMarkers.restoreToDeck(deck, deckId);
+                    }
 
                     // Atualizar UI após carregar
                     this._updateDeckInfo(deckId);
@@ -219,15 +232,10 @@ MixMaster.UI = class UI {
             });
         });
 
-        // --- Waveform Overview Click (seek) ---
+        // --- Waveform Overview Scrub (seek) ---
         const overviewCanvas = document.getElementById(`waveform-overview-${d}`);
         if (overviewCanvas) {
-            overviewCanvas.addEventListener('click', (e) => {
-                if (!deck.buffer) return;
-                const rect = overviewCanvas.getBoundingClientRect();
-                const x = (e.clientX - rect.left) / rect.width;
-                deck.seek(x);
-            });
+            this._bindPointerScrub(overviewCanvas, () => deck);
             overviewCanvas.style.cursor = 'pointer';
         }
 
@@ -525,81 +533,88 @@ MixMaster.UI = class UI {
     }
 
     // ============================================================
+    // SEEK / SCRUB
+    // ============================================================
+    _positionFromPointer(el, clientX) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width <= 0) return 0;
+        return MixMaster.Utils.clamp((clientX - rect.left) / rect.width, 0, 1);
+    }
+
+    _getLiveDeck() {
+        const deckA = this.app.deckA;
+        const deckB = this.app.deckB;
+        if (!deckA || !deckB) return null;
+
+        if (deckA.isPlaying && deckB.isPlaying) return deckA;
+        if (deckA.isPlaying) return deckA;
+        if (deckB.isPlaying) return deckB;
+        if (deckA.buffer) return deckA;
+        if (deckB.buffer) return deckB;
+        return null;
+    }
+
+    _bindPointerScrub(el, getDeck) {
+        let scrubbing = false;
+
+        const applyScrub = (clientX, commit) => {
+            const deck = getDeck();
+            if (!deck || !deck.buffer || !deck.duration) return;
+            const position = this._positionFromPointer(el, clientX);
+            deck.scrubTo(position * deck.duration);
+            if (commit) deck.commitScrub();
+        };
+
+        el.addEventListener('pointerdown', (e) => {
+            const deck = getDeck();
+            if (!deck || !deck.buffer) return;
+            scrubbing = true;
+            this.isScrubbing = true;
+            this._scrubDeck = deck;
+            el.setPointerCapture(e.pointerId);
+            el.classList.add('is-scrubbing');
+            applyScrub(e.clientX, false);
+        });
+
+        el.addEventListener('pointermove', (e) => {
+            if (!scrubbing) return;
+            applyScrub(e.clientX, false);
+        });
+
+        const endScrub = (e) => {
+            if (!scrubbing) return;
+            scrubbing = false;
+            this.isScrubbing = false;
+            this._scrubDeck = null;
+            el.classList.remove('is-scrubbing');
+            if (e.pointerId != null) {
+                try { el.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+            }
+            applyScrub(e.clientX, true);
+        };
+
+        el.addEventListener('pointerup', endScrub);
+        el.addEventListener('pointercancel', endScrub);
+    }
+
+    _bindSeekControls() {
+        const progressWrap = document.querySelector('#np-card-live .np-progress-wrap');
+        const progressBar = document.querySelector('#np-card-live .np-progress-bar');
+        if (progressWrap && progressBar) {
+            this._bindPointerScrub(progressBar, () => this._getLiveDeck());
+            progressBar.setAttribute('role', 'slider');
+            progressBar.setAttribute('aria-label', 'Posição da faixa no ar');
+        }
+    }
+
+    // ============================================================
     // KEYBOARD SHORTCUTS
     // ============================================================
     _bindKeyboardShortcuts() {
         document.addEventListener('keydown', (e) => {
-            // Ignorar se estiver digitando em um input
             if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
-
-            const key = e.key.toLowerCase();
-
-            // Deck A controls
-            switch (key) {
-                case 'q': this.app.deckA.buffer && this.app.deckA.togglePlay(); break;
-                case 'w': if (this.app.deckA.buffer) { if (this.app.deckA.isPlaying) { this.app.deckA.pause(); this.app.deckA.setCue(); } else { this.app.deckA.gotoCue(); } } break;
-                case 'e': document.getElementById('deck-a-sync')?.click(); break;
-                case 'a': this.app.deckA.buffer && this.app.deckA.setHotCue(0); this._updateHotCueButtons('A'); break;
-                case 's': this.app.deckA.buffer && this.app.deckA.setHotCue(1); this._updateHotCueButtons('A'); break;
-                case 'd': this.app.deckA.buffer && this.app.deckA.setHotCue(2); this._updateHotCueButtons('A'); break;
-                case 'f': this.app.deckA.buffer && this.app.deckA.setHotCue(3); this._updateHotCueButtons('A'); break;
-                case 'z': this.app.deckA.buffer && this.app.deckA.setHotCue(4); this._updateHotCueButtons('A'); break;
-                case 'x': this.app.deckA.buffer && this.app.deckA.setHotCue(5); this._updateHotCueButtons('A'); break;
-                case 'c': this.app.deckA.buffer && this.app.deckA.setHotCue(6); this._updateHotCueButtons('A'); break;
-                case 'v': this.app.deckA.buffer && this.app.deckA.setHotCue(7); this._updateHotCueButtons('A'); break;
-                case 'r': if (this.app.deckA.buffer) this.app.deckA.setLoopIn(); break;
-                case 't': if (this.app.deckA.buffer) this.app.deckA.setLoopOut(); break;
-                // Deck A loop auto: keys 1-6
-                case '1': this.app.deckA.buffer && this.app.deckA.bpm && this.app.deckA.setAutoLoop(0.5); break;
-                case '2': this.app.deckA.buffer && this.app.deckA.bpm && this.app.deckA.setAutoLoop(1); break;
-                case '3': this.app.deckA.buffer && this.app.deckA.bpm && this.app.deckA.setAutoLoop(2); break;
-                case '4': this.app.deckA.buffer && this.app.deckA.bpm && this.app.deckA.setAutoLoop(4); break;
-                case '5': this.app.deckA.buffer && this.app.deckA.bpm && this.app.deckA.setAutoLoop(8); break;
-                case '6': this.app.deckA.buffer && this.app.deckA.bpm && this.app.deckA.setAutoLoop(16); break;
-
-                // Deck B controls
-                case 'u': this.app.deckB.buffer && this.app.deckB.togglePlay(); break;
-                case 'i': if (this.app.deckB.buffer) { if (this.app.deckB.isPlaying) { this.app.deckB.pause(); this.app.deckB.setCue(); } else { this.app.deckB.gotoCue(); } } break;
-                case 'o': document.getElementById('deck-b-sync')?.click(); break;
-                case 'h': this.app.deckB.buffer && this.app.deckB.setHotCue(0); this._updateHotCueButtons('B'); break;
-                case 'j': this.app.deckB.buffer && this.app.deckB.setHotCue(1); this._updateHotCueButtons('B'); break;
-                case 'k': this.app.deckB.buffer && this.app.deckB.setHotCue(2); this._updateHotCueButtons('B'); break;
-                case 'l': this.app.deckB.buffer && this.app.deckB.setHotCue(3); this._updateHotCueButtons('B'); break;
-                case 'b': this.app.deckB.buffer && this.app.deckB.setHotCue(4); this._updateHotCueButtons('B'); break;
-                case 'n': this.app.deckB.buffer && this.app.deckB.setHotCue(5); this._updateHotCueButtons('B'); break;
-                case 'm': this.app.deckB.buffer && this.app.deckB.setHotCue(6); this._updateHotCueButtons('B'); break;
-                case ',': this.app.deckB.buffer && this.app.deckB.setHotCue(7); this._updateHotCueButtons('B'); break;
-                case 'y': if (this.app.deckB.buffer) this.app.deckB.setLoopIn(); break;
-                case 'p': if (this.app.deckB.buffer) this.app.deckB.setLoopOut(); break;
-                // Deck B loop auto: keys 7-0
-                case '7': this.app.deckB.buffer && this.app.deckB.bpm && this.app.deckB.setAutoLoop(0.5); break;
-                case '8': this.app.deckB.buffer && this.app.deckB.bpm && this.app.deckB.setAutoLoop(1); break;
-                case '9': this.app.deckB.buffer && this.app.deckB.bpm && this.app.deckB.setAutoLoop(2); break;
-                case '0': this.app.deckB.buffer && this.app.deckB.bpm && this.app.deckB.setAutoLoop(4); break;
-
-                // General
-                case ' ':
-                    e.preventDefault();
-                    const cf = document.getElementById('crossfader');
-                    if (cf) { cf.value = 50; this.app.mixer.setCrossfader(50); }
-                    break;
-                case 'arrowleft':
-                    e.preventDefault();
-                    const cfL = document.getElementById('crossfader');
-                    if (cfL) { cfL.value = Math.max(0, parseInt(cfL.value) - 5); this.app.mixer.setCrossfader(parseInt(cfL.value)); }
-                    break;
-                case 'arrowright':
-                    e.preventDefault();
-                    const cfR = document.getElementById('crossfader');
-                    if (cfR) { cfR.value = Math.min(100, parseInt(cfR.value) + 5); this.app.mixer.setCrossfader(parseInt(cfR.value)); }
-                    break;
-                case 'tab':
-                    e.preventDefault();
-                    document.getElementById('btn-mode-toggle')?.click();
-                    break;
-                case '?':
-                    document.getElementById('shortcuts-overlay')?.classList.toggle('hidden');
-                    break;
+            if (this.app.shortcuts) {
+                this.app.shortcuts.handleKeydown(e);
             }
         });
     }
@@ -835,6 +850,7 @@ MixMaster.UI = class UI {
             this._updateTimeDisplays('B');
             this._updateBPMDisplays();
             this._updateNowPlaying();
+            this._updateOnAirGlow();
 
             // Notificar IA
             if (this.app.assistant) {
@@ -913,7 +929,10 @@ MixMaster.UI = class UI {
                 const progressEl = document.getElementById('np-progress-live');
                 const timeEl = document.getElementById('np-time-live');
                 const pct = deck.getProgress() * 100;
-                if (progressEl) progressEl.style.width = `${pct}%`;
+                if (progressEl) {
+                    progressEl.classList.toggle('no-transition', this.isScrubbing);
+                    progressEl.style.width = `${pct}%`;
+                }
                 if (timeEl) {
                     timeEl.textContent = `${MixMaster.Utils.formatTime(deck.getCurrentTime())} / ${MixMaster.Utils.formatTime(deck.duration)}`;
                 }
@@ -940,6 +959,300 @@ MixMaster.UI = class UI {
                 container.classList.toggle('is-live', isLive);
                 container.classList.toggle('is-prep', isPrep);
             }
+        });
+    }
+
+    _updateOnAirGlow() {
+        const mixer = this.app.mixer;
+        const deckA = this.app.deckA;
+        const deckB = this.app.deckB;
+        if (!mixer || !deckA || !deckB) return;
+
+        const x = mixer.crossfaderPosition / 100;
+        const angle = x * Math.PI / 2;
+        const gainA = Math.cos(angle);
+        const gainB = Math.sin(angle);
+        const threshold = 0.35;
+
+        const elA = document.getElementById('deck-a');
+        const elB = document.getElementById('deck-b');
+
+        if (elA) {
+            elA.classList.toggle('on-air', deckA.isPlaying && gainA >= threshold);
+        }
+        if (elB) {
+            elB.classList.toggle('on-air', deckB.isPlaying && gainB >= threshold);
+        }
+    }
+
+    // ============================================================
+    // TOOLTIPS DINÂMICOS (knobs e faders)
+    // ============================================================
+    _bindTooltips() {
+        const tooltip = document.getElementById('tooltip');
+        const content = document.getElementById('tooltip-content');
+        if (!tooltip || !content) return;
+
+        const formatters = {
+            'eq-hi-a': (v) => this._formatDb(v, 'Agudo A'),
+            'eq-mid-a': (v) => this._formatDb(v, 'Médio A'),
+            'eq-lo-a': (v) => this._formatDb(v, 'Grave A'),
+            'eq-hi-b': (v) => this._formatDb(v, 'Agudo B'),
+            'eq-mid-b': (v) => this._formatDb(v, 'Médio B'),
+            'eq-lo-b': (v) => this._formatDb(v, 'Grave B'),
+            'mixer-gain-a': (v) => this._formatGainDb(v, 'Gain A'),
+            'mixer-gain-b': (v) => this._formatGainDb(v, 'Gain B'),
+            'filter-a': (v) => this._formatFilter(v, 'A'),
+            'filter-b': (v) => this._formatFilter(v, 'B'),
+            'volume-a': (v) => this._formatVolume(v, 'Vol A'),
+            'volume-b': (v) => this._formatVolume(v, 'Vol B'),
+            'master-volume': (v) => this._formatMaster(v),
+            'deck-a-pitch': (v) => this._formatPitch(-parseFloat(v)),
+            'deck-b-pitch': (v) => this._formatPitch(-parseFloat(v)),
+            'crossfader': (v) => this._formatCrossfader(v)
+        };
+
+        const show = (input, e) => {
+            const fmt = formatters[input.id];
+            if (!fmt) return;
+            const val = input.type === 'range' ? parseFloat(input.value) : input.value;
+            const { label, value } = fmt(val);
+            content.innerHTML = label
+                ? `<span class="tooltip-label">${label}</span>${value}`
+                : value;
+            tooltip.classList.remove('hidden');
+
+            const x = e?.clientX ?? input.getBoundingClientRect().left + input.offsetWidth / 2;
+            const y = e?.clientY ?? input.getBoundingClientRect().top;
+            tooltip.style.left = `${x}px`;
+            tooltip.style.top = `${y - 10}px`;
+            tooltip.classList.toggle('tooltip-below', y < 80);
+        };
+
+        const hide = () => tooltip.classList.add('hidden');
+
+        const controls = document.querySelectorAll(
+            '.eq-knob, .knob-input, .volume-fader, .pitch-fader, .crossfader'
+        );
+
+        controls.forEach(input => {
+            input.addEventListener('input', (e) => show(input, e));
+            input.addEventListener('mousedown', (e) => show(input, e));
+            input.addEventListener('touchstart', (e) => show(input, e.touches[0]), { passive: true });
+            input.addEventListener('mouseup', hide);
+            input.addEventListener('touchend', hide);
+            input.addEventListener('mouseleave', hide);
+        });
+
+        // Knobs visuais também disparam tooltip durante drag
+        document.querySelectorAll('.knob-visual').forEach(knob => {
+            const inputId = knob.dataset.for;
+            const input = inputId ? document.getElementById(inputId) : null;
+            if (!input || !formatters[inputId]) return;
+
+            knob.addEventListener('mousedown', (e) => show(input, e));
+            knob.addEventListener('touchstart', (e) => show(input, e.touches[0]), { passive: true });
+        });
+
+        window.addEventListener('mouseup', hide);
+        window.addEventListener('touchend', hide);
+    }
+
+    _formatDb(val, label) {
+        const sign = val >= 0 ? '+' : '';
+        return { label, value: `${sign}${val.toFixed(1)} dB` };
+    }
+
+    _formatGainDb(val, label) {
+        const db = ((val - 100) / 100 * 12);
+        const sign = db >= 0 ? '+' : '';
+        return { label, value: `${sign}${db.toFixed(1)} dB` };
+    }
+
+    _formatFilter(val, deck) {
+        if (val === 0) return { label: `Filter ${deck}`, value: 'Bypass' };
+        if (val < 0) return { label: `Filter ${deck}`, value: `LP ${Math.abs(val)}%` };
+        return { label: `Filter ${deck}`, value: `HP ${val}%` };
+    }
+
+    _formatVolume(val, label) {
+        const pct = Math.round(val / 127 * 100);
+        const db = val <= 0 ? '-∞' : (20 * Math.log10(val / 127)).toFixed(1);
+        return { label, value: `${pct}% (${db} dB)` };
+    }
+
+    _formatMaster(val) {
+        const pct = Math.round(val / 150 * 100);
+        return { label: 'Master', value: `${pct}%` };
+    }
+
+    _formatPitch(val) {
+        const sign = val >= 0 ? '+' : '';
+        return { label: 'Pitch', value: `${sign}${val.toFixed(1)}%` };
+    }
+
+    _formatCrossfader(val) {
+        const v = parseInt(val);
+        if (v <= 20) return { label: 'Crossfader', value: 'Deck A' };
+        if (v >= 80) return { label: 'Crossfader', value: 'Deck B' };
+        return { label: 'Crossfader', value: `${v}% (mix)` };
+    }
+
+    // ============================================================
+    // STATUS DE FAIXAS (Spotify / local)
+    // ============================================================
+
+    static getTrackMatchStatus(track) {
+        if (!track) return null;
+        if (track.matchStatus === 'missing' || track._spotifyEntry?.matchStatus === 'missing') {
+            return 'missing';
+        }
+        if (track.matchStatus === 'matched' || track._spotifyEntry?.matchStatus === 'matched') {
+            return 'matched';
+        }
+        if (track._playable === false) return 'missing';
+        if (track._spotifyEntry) return track._spotifyEntry.matchStatus || null;
+        return null;
+    }
+
+    static isTrackPlayable(track) {
+        if (!track) return false;
+        if (MixMaster.UI.getTrackMatchStatus(track) === 'missing') return false;
+        if (track._playable === false) return false;
+        return !!(track.audioBuffer || track._spotifyEntry?.localTrackId || track.filePath);
+    }
+
+    static getPlaylistTrackStatusBadge(track) {
+        const status = MixMaster.UI.getTrackMatchStatus(track);
+        if (status === 'missing') {
+            return '<span class="spotify-match-badge missing add-mp3-badge" title="Importe o arquivo de áudio na biblioteca para tocar">Adicione o MP3</span>';
+        }
+        if (status === 'matched' && track._spotifyEntry) {
+            return '<span class="spotify-match-badge matched">Local</span>';
+        }
+        return '';
+    }
+
+    static applyDeckButtonState(btn, playable) {
+        if (!btn) return;
+        btn.disabled = !playable;
+        btn.classList.toggle('btn-deck-disabled', !playable);
+        if (!playable) {
+            btn.title = 'Adicione o MP3 na biblioteca para carregar no deck';
+        }
+    }
+
+    // ============================================================
+    // DRAG & DROP NOS DECKS
+    // ============================================================
+    _bindDeckDropZones() {
+        const deckEls = {
+            A: document.getElementById('deck-a'),
+            B: document.getElementById('deck-b')
+        };
+
+        const clearTargets = () => {
+            document.body.classList.remove('track-dragging');
+            Object.values(deckEls).forEach(el => {
+                el?.classList.remove('drop-target', 'deck-drop-ready');
+            });
+        };
+
+        Object.entries(deckEls).forEach(([deckId, el]) => {
+            if (!el) return;
+
+            el.addEventListener('dragenter', (e) => {
+                if (!document.body.classList.contains('track-dragging')) return;
+                e.preventDefault();
+                el.classList.add('drop-target');
+            });
+
+            el.addEventListener('dragover', (e) => {
+                if (!document.body.classList.contains('track-dragging')) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'copy';
+                el.classList.add('drop-target');
+            });
+
+            el.addEventListener('dragleave', (e) => {
+                if (!el.contains(e.relatedTarget)) {
+                    el.classList.remove('drop-target');
+                }
+            });
+
+            el.addEventListener('drop', async (e) => {
+                e.preventDefault();
+                clearTargets();
+
+                const trackId = parseInt(e.dataTransfer.getData('application/x-mixmaster-track-id'));
+                if (!trackId || !this.app.library) return;
+
+                const pm = this.app.playlists;
+                const resolved = pm?._resolveTrack(trackId);
+                if (resolved && !MixMaster.UI.isTrackPlayable(resolved)) {
+                    MixMaster.Utils.showNotification('Adicione o MP3 na biblioteca para tocar esta faixa', 'warning');
+                    return;
+                }
+
+                const libraryTrack = resolved?.audioBuffer
+                    ? resolved
+                    : this.app.library.tracks.find(t =>
+                        t.id === trackId || t.id === resolved?._spotifyEntry?.localTrackId
+                    );
+                if (libraryTrack && MixMaster.UI.isTrackPlayable(libraryTrack)) {
+                    await this.app.library._loadTrackToDeck(libraryTrack, deckId);
+                }
+            });
+        });
+
+        document.addEventListener('dragend', clearTargets);
+    }
+
+    static notifyTrackDragStart(trackId) {
+        document.body.classList.add('track-dragging');
+        ['deck-a', 'deck-b'].forEach(id => {
+            document.getElementById(id)?.classList.add('deck-drop-ready');
+        });
+    }
+
+    static setTrackDragData(dataTransfer, trackId) {
+        dataTransfer.setData('application/x-mixmaster-track-id', String(trackId));
+        dataTransfer.effectAllowed = 'copy';
+    }
+
+    // ============================================================
+    // SIDEBAR RETRÁTIL
+    // ============================================================
+    _bindSidebarToggle() {
+        const layout = document.getElementById('library-layout');
+        const toggleBtn = document.getElementById('btn-toggle-sidebar');
+        const expandBtn = document.getElementById('btn-expand-sidebar');
+        if (!layout) return;
+
+        const STORAGE_KEY = 'mixmaster_sidebar_collapsed';
+
+        const setCollapsed = (collapsed) => {
+            layout.classList.toggle('sidebar-collapsed', collapsed);
+            if (toggleBtn) {
+                toggleBtn.textContent = collapsed ? '▶' : '◀';
+                toggleBtn.title = collapsed ? 'Expandir barra de playlists' : 'Recolher barra de playlists';
+                toggleBtn.setAttribute('aria-expanded', String(!collapsed));
+            }
+            try {
+                localStorage.setItem(STORAGE_KEY, collapsed ? '1' : '0');
+            } catch (_) { /* ignore */ }
+        };
+
+        if (localStorage.getItem(STORAGE_KEY) === '1') {
+            setCollapsed(true);
+        }
+
+        toggleBtn?.addEventListener('click', () => {
+            setCollapsed(!layout.classList.contains('sidebar-collapsed'));
+        });
+
+        expandBtn?.addEventListener('click', () => {
+            setCollapsed(false);
         });
     }
 

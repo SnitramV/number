@@ -117,3 +117,33 @@ MixMaster.Utils = {
         return colors[num] || '#ffffff';
     }
 };
+
+// Logging centralizado — evita erros silenciosos
+MixMaster.Logger = {
+    _emit(level, module, message, err) {
+        const tag = `[MixMaster:${module}]`;
+        if (err !== undefined) {
+            console[level](tag, message, err);
+        } else {
+            console[level](tag, message);
+        }
+    },
+
+    debug(module, message, err) {
+        this._emit('debug', module, message, err);
+    },
+
+    info(module, message, err) {
+        this._emit('info', module, message, err);
+    },
+
+    warn(module, message, err, notify = false) {
+        this._emit('warn', module, message, err);
+        if (notify) MixMaster.Utils.showNotification(message, 'warning');
+    },
+
+    error(module, message, err, notify = false) {
+        this._emit('error', module, message, err);
+        if (notify) MixMaster.Utils.showNotification(message, 'error');
+    }
+};

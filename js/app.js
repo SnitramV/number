@@ -61,10 +61,20 @@ MixMaster.App = class App {
             // 3. Módulos auxiliares (leves)
             this.assistant = new MixMaster.DJAssistant(this);
             this.learning = new MixMaster.LearningMode(this);
-            this.learning.init();
+            await this.learning.init();
 
             this.library = new MixMaster.Library(this);
             this.library.init();
+
+            this.trackMarkers = new MixMaster.TrackMarkers(this);
+            await this.trackMarkers.init();
+            this._bindMarkerPersistence();
+
+            this.shortcuts = new MixMaster.Shortcuts(this);
+            await this.shortcuts.initUI();
+
+            this.backup = new MixMaster.Backup(this);
+            this.backup.initUI();
 
             this.automix = new MixMaster.AutomixEngine(this);
             this.automix.init();
@@ -87,8 +97,13 @@ MixMaster.App = class App {
 
             // 4. Playlists em background (não bloqueia a UI)
             this.playlists = new MixMaster.PlaylistManager(this);
-            this.playlists.init().catch(err => {
+            await this.playlists.init().catch(err => {
                 console.warn('Playlists init:', err);
+            });
+
+            this.spotify = new MixMaster.SpotifyManager(this);
+            await this.spotify.init().catch(err => {
+                console.warn('Spotify init:', err);
             });
 
         } catch (error) {
@@ -98,6 +113,12 @@ MixMaster.App = class App {
                 'error', 10000
             );
         }
+    }
+
+    _bindMarkerPersistence() {
+        if (!this.trackMarkers) return;
+        this.trackMarkers.bindDeck(this.deckA, 'A');
+        this.trackMarkers.bindDeck(this.deckB, 'B');
     }
 
     _bindDeckEvents() {

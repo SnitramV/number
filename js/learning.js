@@ -13,6 +13,7 @@ MixMaster.LearningMode = class LearningMode {
         this.score = 0;
         this.challengeActive = false;
         this.challengeTimer = null;
+        this._saveTimer = null;
 
         // Progresso das lições
         this.lessons = {
@@ -25,9 +26,9 @@ MixMaster.LearningMode = class LearningMode {
         };
     }
 
-    init() {
+    async init() {
         this._bindNavigation();
-        this._loadProgress();
+        await this._loadProgress();
     }
 
     open() {
@@ -581,27 +582,31 @@ MixMaster.LearningMode = class LearningMode {
     getScore() { return this.score; }
 
     // ============================================================
-    // PERSISTÊNCIA
+    // PERSISTÊNCIA (IndexedDB)
     // ============================================================
     _saveProgress() {
-        try {
-            localStorage.setItem('mixmaster_learning', JSON.stringify({
+        clearTimeout(this._saveTimer);
+        this._saveTimer = setTimeout(() => {
+            MixMaster.Storage.saveLearning({
                 lessons: this.lessons,
                 score: this.score,
                 currentLesson: this.currentLesson
-            }));
-        } catch (e) { /* localStorage não disponível */ }
+            }).catch(err => {
+                MixMaster.Logger.warn('learning', 'Não foi possível salvar progresso', err);
+            });
+        }, 200);
     }
 
-    _loadProgress() {
+    async _loadProgress() {
         try {
-            const saved = localStorage.getItem('mixmaster_learning');
-            if (saved) {
-                const data = JSON.parse(saved);
+            const data = await MixMaster.Storage.getLearning();
+            if (data) {
                 Object.assign(this.lessons, data.lessons || {});
                 this.score = data.score || 0;
                 this.currentLesson = data.currentLesson || 'intro';
             }
-        } catch (e) { /* localStorage não disponível */ }
+        } catch (e) {
+            MixMaster.Logger.warn('learning', 'Não foi possível carregar progresso', e);
+        }
     }
 };

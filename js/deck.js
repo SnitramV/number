@@ -43,7 +43,7 @@ MixMaster.Deck = class Deck extends MixMaster.EventEmitter {
     }
     
     // Carrega uma faixa do AudioBuffer
-    async loadTrack(audioBuffer, fileName) {
+    async loadTrack(audioBuffer, fileName, analysis = null) {
         this.stop(); 
         
         this.buffer = audioBuffer;
@@ -52,11 +52,12 @@ MixMaster.Deck = class Deck extends MixMaster.EventEmitter {
         this.pauseOffset = 0;
         this.cuePoint = 0;
         
-        // Analisa a faixa
-        this._computeWaveformData();
-        this._detectBPM();
-        this._detectKey();
-        this._generateBeatGrid();
+        const result = analysis || await MixMaster.audioAnalysis.analyze(audioBuffer);
+        this.waveformData = result.waveformData;
+        this.bpm = result.bpm;
+        this.key = result.key;
+        this.beatGrid = result.beatGrid;
+        this.energy = result.energy;
         
         this.emit('loaded', { 
             fileName: this.fileName, 
@@ -321,14 +322,31 @@ MixMaster.Deck = class Deck extends MixMaster.EventEmitter {
         if (!this.duration) return;
         
         const newTime = position * this.duration;
-        this.pauseOffset = MixMaster.Utils.clamp(newTime, 0, this.duration);
-        
+        this.scrubTo(newTime);
+        this.commitScrub();
+    }
+
+    scrubTo(time) {
+        if (!this.duration) return;
+        this.pauseOffset = MixMaster.Utils.clamp(time, 0, this.duration);
+        this.emit('seek', this.pauseOffset);
+    }
+
+    commitScrub() {
+        if (!this.duration) return;
         if (this.isPlaying) {
             this.pause();
             this.play();
         }
-        
         this.emit('seek', this.pauseOffset);
+    }
+
+    resetMarkers() {
+        this.hotCues = new Array(8).fill(null);
+        this.loopIn = null;
+        this.loopOut = null;
+        this.loopActive = false;
+        this.loopBeats = 0;
     }
     
     setPitch(percent) {
