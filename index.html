@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="MixMaster DJ — Mesa de DJ profissional para desktop com automix, playlists e transições inteligentes">
+    <title>MixMaster DJ</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <!-- SVG Icons -->
+    <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+        <symbol id="icon-headphones" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></symbol>
+        <symbol id="icon-robot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8" y2="16"/><line x1="16" y1="16" x2="16" y2="16"/></symbol>
+        <symbol id="icon-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></symbol>
+        <symbol id="icon-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></symbol>
+        <symbol id="icon-keyboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.001M10 10h.001M14 10h.001M18 10h.001M8 14h.001M12 14h.001M16 14h.001"/></symbol>
+        <symbol id="icon-play" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></symbol>
+        <symbol id="icon-queue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></symbol>
+        <symbol id="icon-music" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+        <symbol id="icon-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
+        <symbol id="icon-shuffle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></symbol>
+        <symbol id="icon-repeat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></symbol>
+        <symbol id="icon-skip" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19" stroke="currentColor" stroke-width="2"/></symbol>
+        <symbol id="icon-lightbulb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></symbol>
+        <symbol id="icon-graduation" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 2 3 3 6 3s6-1 6-3v-5"/></symbol>
+        <symbol id="icon-target" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+        <symbol id="icon-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+    </svg>
+
+    <!-- ========== MAIN APPLICATION ========== -->
+    <div id="app" class="app">
+        
+        <!-- ===== TOP BAR ===== -->
+        <header id="top-bar" class="top-bar">
+            <div class="top-bar-left">
+                <div class="logo">
+                    <svg class="icon logo-icon" aria-hidden="true"><use href="#icon-headphones"/></svg>
+                    <span class="logo-text">MixMaster <span class="accent">DJ</span></span>
+                </div>
+            </div>
+            <div class="top-bar-center">
+                <div class="master-tempo">
+                    <span class="label">MASTER</span>
+                    <span id="master-bpm" class="master-bpm-display">---</span>
+                    <span class="label">BPM</span>
+                </div>
+            </div>
+            <div class="top-bar-right">
+                <div class="mode-switch">
+                    <label class="switch-label">Modo:</label>
+                    <button id="btn-mode-toggle" class="btn-mode" data-mode="beginner">
+                        <svg class="icon icon-sm mode-icon" aria-hidden="true"><use href="#icon-graduation"/></svg>
+                        <span id="mode-text">Iniciante</span>
+                    </button>
+                </div>
+                <button id="btn-ai-toggle" class="btn-toolbar active" title="Assistente IA">
+                    <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-robot"/></svg>
+                </button>
+                <button id="btn-learning" class="btn-toolbar" title="Modo Aprendizado">
+                    <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-book"/></svg>
+                </button>
+                <button id="btn-settings" class="btn-toolbar" title="Configurações">
+                    <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-settings"/></svg>
+                </button>
+                <button id="btn-keyboard-shortcuts" class="btn-toolbar" title="Atalhos de Teclado">
+                    <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-keyboard"/></svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- ===== MAIN WORKSPACE ===== -->
+        <main id="workspace" class="workspace">
+
+            <!-- ===== NOW PLAYING (visão única do que toca) ===== -->
+            <section id="now-playing" class="now-playing" aria-label="Música no ar">
+                <div class="now-playing-main">
+                    <article class="now-playing-card live" id="np-card-live">
+                        <div class="np-card-header">
+                            <span class="np-badge">NO AR</span>
+                            <span class="np-deck" id="np-deck-live">Deck —</span>
+                        </div>
+                        <h2 class="np-track" id="np-track-live">Nenhuma música tocando</h2>
+                        <p class="np-meta" id="np-meta-live"></p>
+                        <div class="np-progress-wrap">
+                            <div class="np-progress-bar"><div class="np-progress-fill" id="np-progress-live"></div></div>
+                            <span class="np-time" id="np-time-live">0:00 / 0:00</span>
+                        </div>
+                    </article>
+                    <article class="now-playing-card prep" id="np-card-prep">
+                        <div class="np-card-header">
+                            <span class="np-badge">PRÓXIMA / PREPARO</span>
+                            <span class="np-deck" id="np-deck-prep">Deck —</span>
+                        </div>
+                        <h2 class="np-track" id="np-track-prep">Carregue uma faixa no outro canal</h2>
+                        <p class="np-meta" id="np-meta-prep"></p>
+                    </article>
+                </div>
+                <p class="now-playing-hint">Dois canais (A e B) formam <strong>um mixer só</strong>: um toca, o outro prepara a próxima música para mixar.</p>
+                <div id="now-playing-ai" class="now-playing-ai">
+                    <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-robot"/></svg>
+                    <p id="ai-message" class="ai-message">Carregue músicas nos decks ou use a fila à esquerda para começar.</p>
+                    <div class="ai-indicators" id="ai-indicators"></div>
+                    <button id="btn-ai-details" class="btn-ai-details" title="Ver sugestões da IA">
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-lightbulb"/></svg>
+                    </button>
+                </div>
+            </section>
+
+            <!-- ===== WAVEFORM OVERVIEW SECTION ===== -->
+            <section id="waveform-section" class="waveform-section">
+                <!-- Deck A Waveform Overview -->
+                <div class="waveform-overview-container deck-a" id="waveform-container-a">
+                    <div class="waveform-track-info">
+                        <span id="deck-a-role" class="deck-role-badge deck-a">Deck A</span>
+                        <span id="deck-a-track-name" class="track-name">Sem música carregada</span>
+                        <span id="deck-a-time-elapsed" class="time-display">0:00</span>
+                        <span class="time-separator">/</span>
+                        <span id="deck-a-time-total" class="time-display">0:00</span>
+                        <span id="deck-a-time-remain" class="time-remain">-0:00</span>
+                    </div>
+                    <canvas id="waveform-overview-a" class="waveform-overview" width="800" height="60"></canvas>
+                    <div class="waveform-beatgrid" id="beatgrid-overview-a"></div>
+                </div>
+                <!-- Deck B Waveform Overview -->
+                <div class="waveform-overview-container deck-b" id="waveform-container-b">
+                    <div class="waveform-track-info">
+                        <span id="deck-b-role" class="deck-role-badge deck-b">Deck B</span>
+                        <span id="deck-b-track-name" class="track-name">Sem música carregada</span>
+                        <span id="deck-b-time-elapsed" class="time-display">0:00</span>
+                        <span class="time-separator">/</span>
+                        <span id="deck-b-time-total" class="time-display">0:00</span>
+                        <span id="deck-b-time-remain" class="time-remain">-0:00</span>
+                    </div>
+                    <canvas id="waveform-overview-b" class="waveform-overview" width="800" height="60"></canvas>
+                    <div class="waveform-beatgrid" id="beatgrid-overview-b"></div>
+                </div>
+            </section>
+
+            <!-- ===== DETAIL WAVEFORMS ===== -->
+            <section id="detail-waveform-section" class="detail-waveform-section">
+                <div class="detail-waveform-container">
+                    <canvas id="waveform-detail-a" class="waveform-detail deck-a" width="600" height="80"></canvas>
+                </div>
+                <div class="detail-waveform-divider"></div>
+                <div class="detail-waveform-container">
+                    <canvas id="waveform-detail-b" class="waveform-detail deck-b" width="600" height="80"></canvas>
+                </div>
+            </section>
+
+            <!-- ===== DECKS + MIXER ===== -->
+            <section id="decks-section" class="decks-section">
+
+                <!-- ===== DECK A ===== -->
+                <div id="deck-a" class="deck deck-a" data-deck="A">
+                    <!-- Track Info -->
+                    <div class="deck-info">
+                        <div class="deck-label">DECK A</div>
+                        <div class="deck-bpm-key">
+                            <div class="info-badge bpm-badge">
+                                <span class="info-label">BPM</span>
+                                <span id="deck-a-bpm" class="info-value">---</span>
+                            </div>
+                            <div class="info-badge key-badge">
+                                <span class="info-label">KEY</span>
+                                <span id="deck-a-key" class="info-value">--</span>
+                            </div>
+                        </div>
+                        <button id="deck-a-sync" class="btn-sync" title="Sincronizar BPM com outro deck">SYNC</button>
+                    </div>
+
+                    <!-- Jog Wheel -->
+                    <div class="jog-wheel-container">
+                        <div id="jog-wheel-a" class="jog-wheel" data-deck="A">
+                            <div class="jog-wheel-inner">
+                                <div class="jog-wheel-label">A</div>
+                                <div class="jog-wheel-dot"></div>
+                            </div>
+                            <svg class="jog-wheel-ring" viewBox="0 0 200 200">
+                                <circle cx="100" cy="100" r="95" fill="none" stroke="rgba(0,212,255,0.15)" stroke-width="2"/>
+                                <circle id="jog-progress-a" cx="100" cy="100" r="95" fill="none" stroke="rgba(0,212,255,0.6)" stroke-width="2" 
+                                    stroke-dasharray="597" stroke-dashoffset="597" transform="rotate(-90 100 100)"/>
+                            </svg>
+                        </div>
+                    </div>
+
+                    <!-- Transport Controls -->
+                    <div class="transport-controls">
+                        <button id="deck-a-cue" class="btn-transport btn-cue" title="CUE — Define/retorna ao ponto de cue">CUE</button>
+                        <button id="deck-a-play" class="btn-transport btn-play" title="PLAY/PAUSE — Tocar ou pausar a música">▶</button>
+                        <button id="deck-a-stop" class="btn-transport btn-stop" title="STOP — Parar a música">⏹</button>
+                    </div>
+
+                    <!-- Pitch / Tempo Fader -->
+                    <div class="pitch-control">
+                        <div class="pitch-label">PITCH</div>
+                        <div class="pitch-fader-container">
+                            <input type="range" id="deck-a-pitch" class="pitch-fader" min="-8" max="8" value="0" step="0.1" orient="vertical"
+                                title="Ajuste de velocidade/pitch (±8%)">
+                            <div class="pitch-marks">
+                                <span>+8</span>
+                                <span>+4</span>
+                                <span class="pitch-zero">0</span>
+                                <span>-4</span>
+                                <span>-8</span>
+                            </div>
+                        </div>
+                        <div id="deck-a-pitch-display" class="pitch-display">0.0%</div>
+                        <div class="pitch-range-btns">
+                            <button class="btn-pitch-range active" data-range="8" data-deck="A">±8%</button>
+                            <button class="btn-pitch-range" data-range="16" data-deck="A">±16%</button>
+                            <button class="btn-pitch-range" data-range="50" data-deck="A">±50%</button>
+                        </div>
+                    </div>
+
+                    <!-- Hot Cues -->
+                    <div class="hot-cues">
+                        <div class="section-label">HOT CUE</div>
+                        <div class="hot-cue-grid">
+                            <button class="btn-hot-cue" data-deck="A" data-cue="1" style="--cue-color: #ff2d55">1</button>
+                            <button class="btn-hot-cue" data-deck="A" data-cue="2" style="--cue-color: #ff8c00">2</button>
+                            <button class="btn-hot-cue" data-deck="A" data-cue="3" style="--cue-color: #ffd60a">3</button>
+                            <button class="btn-hot-cue" data-deck="A" data-cue="4" style="--cue-color: #00ff88">4</button>
+                            <button class="btn-hot-cue" data-deck="A" data-cue="5" style="--cue-color: #00d4ff">5</button>
+                            <button class="btn-hot-cue" data-deck="A" data-cue="6" style="--cue-color: #5e5ce6">6</button>
+                            <button class="btn-hot-cue" data-deck="A" data-cue="7" style="--cue-color: #bf5af2">7</button>
+                            <button class="btn-hot-cue" data-deck="A" data-cue="8" style="--cue-color: #ff375f">8</button>
+                        </div>
+                    </div>
+
+                    <!-- Loop Controls -->
+                    <div class="loop-controls">
+                        <div class="section-label">LOOP</div>
+                        <div class="loop-auto-grid">
+                            <button class="btn-loop-auto" data-deck="A" data-beats="0.5">1/2</button>
+                            <button class="btn-loop-auto" data-deck="A" data-beats="1">1</button>
+                            <button class="btn-loop-auto" data-deck="A" data-beats="2">2</button>
+                            <button class="btn-loop-auto" data-deck="A" data-beats="4">4</button>
+                            <button class="btn-loop-auto" data-deck="A" data-beats="8">8</button>
+                            <button class="btn-loop-auto" data-deck="A" data-beats="16">16</button>
+                        </div>
+                        <div class="loop-manual">
+                            <button id="deck-a-loop-in" class="btn-loop-manual" data-deck="A" title="Definir ponto inicial do loop">IN</button>
+                            <button id="deck-a-loop-out" class="btn-loop-manual" data-deck="A" title="Definir ponto final do loop">OUT</button>
+                            <button id="deck-a-loop-toggle" class="btn-loop-toggle" data-deck="A" title="Ativar/desativar loop">LOOP</button>
+                        </div>
+                    </div>
+
+                    <!-- Beat Jump -->
+                    <div class="beat-jump advanced-control">
+                        <div class="section-label">BEAT JUMP</div>
+                        <div class="beat-jump-grid">
+                            <button class="btn-beat-jump" data-deck="A" data-beats="-16" title="Voltar 16 beats">◀◀16</button>
+                            <button class="btn-beat-jump" data-deck="A" data-beats="-4" title="Voltar 4 beats">◀4</button>
+                            <button class="btn-beat-jump" data-deck="A" data-beats="-1" title="Voltar 1 beat">◀1</button>
+                            <button class="btn-beat-jump" data-deck="A" data-beats="1" title="Avançar 1 beat">1▶</button>
+                            <button class="btn-beat-jump" data-deck="A" data-beats="4" title="Avançar 4 beats">4▶</button>
+                            <button class="btn-beat-jump" data-deck="A" data-beats="16" title="Avançar 16 beats">16▶▶</button>
+                        </div>
+                    </div>
+
+                    <!-- Load Track Button -->
+                    <div class="deck-load">
+                        <button id="deck-a-load" class="btn-load" title="Carregar música no Deck A">
+                            <span class="load-icon">📂</span> CARREGAR
+                        </button>
+                        <input type="file" id="deck-a-file" accept="audio/*" class="file-input" hidden>
+                    </div>
+                </div>
+
+                <!-- ===== MIXER CENTRAL ===== -->
+                <div id="mixer" class="mixer">
+                    <!-- Gain Controls -->
+                    <div class="mixer-section mixer-gains">
+                        <div class="mixer-column">
+                            <div class="knob-container">
+                                <div class="knob-label">GAIN</div>
+                                <input type="range" id="mixer-gain-a" class="knob-input" min="0" max="200" value="100" 
+                                    title="Ganho do Deck A">
+                                <div class="knob-visual" data-for="mixer-gain-a">
+                                    <div class="knob-indicator"></div>
+                                </div>
+                                <div id="mixer-gain-a-display" class="knob-value">0 dB</div>
+                            </div>
+                        </div>
+                        <div class="mixer-column">
+                            <div class="knob-container">
+                                <div class="knob-label">GAIN</div>
+                                <input type="range" id="mixer-gain-b" class="knob-input" min="0" max="200" value="100"
+                                    title="Ganho do Deck B">
+                                <div class="knob-visual" data-for="mixer-gain-b">
+                                    <div class="knob-indicator"></div>
+                                </div>
+                                <div id="mixer-gain-b-display" class="knob-value">0 dB</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- EQ Section -->
+                    <div class="mixer-section mixer-eq">
+                        <!-- Deck A EQ -->
+                        <div class="mixer-column">
+                            <div class="knob-container">
+                                <div class="knob-label">HI</div>
+                                <input type="range" id="eq-hi-a" class="knob-input eq-knob" min="-26" max="6" value="0" step="0.5"
+                                    title="EQ Agudo Deck A">
+                                <div class="knob-visual eq-hi" data-for="eq-hi-a"><div class="knob-indicator"></div></div>
+                            </div>
+                            <div class="knob-container">
+                                <div class="knob-label">MID</div>
+                                <input type="range" id="eq-mid-a" class="knob-input eq-knob" min="-26" max="6" value="0" step="0.5"
+                                    title="EQ Médio Deck A">
+                                <div class="knob-visual eq-mid" data-for="eq-mid-a"><div class="knob-indicator"></div></div>
+                            </div>
+                            <div class="knob-container">
+                                <div class="knob-label">LOW</div>
+                                <input type="range" id="eq-lo-a" class="knob-input eq-knob" min="-26" max="6" value="0" step="0.5"
+                                    title="EQ Grave Deck A">
+                                <div class="knob-visual eq-lo" data-for="eq-lo-a"><div class="knob-indicator"></div></div>
+                            </div>
+                        </div>
+                        <!-- Deck B EQ -->
+                        <div class="mixer-column">
+                            <div class="knob-container">
+                                <div class="knob-label">HI</div>
+                                <input type="range" id="eq-hi-b" class="knob-input eq-knob" min="-26" max="6" value="0" step="0.5"
+                                    title="EQ Agudo Deck B">
+                                <div class="knob-visual eq-hi" data-for="eq-hi-b"><div class="knob-indicator"></div></div>
+                            </div>
+                            <div class="knob-container">
+                                <div class="knob-label">MID</div>
+                                <input type="range" id="eq-mid-b" class="knob-input eq-knob" min="-26" max="6" value="0" step="0.5"
+                                    title="EQ Médio Deck B">
+                                <div class="knob-visual eq-mid" data-for="eq-mid-b"><div class="knob-indicator"></div></div>
+                            </div>
+                            <div class="knob-container">
+                                <div class="knob-label">LOW</div>
+                                <input type="range" id="eq-lo-b" class="knob-input eq-knob" min="-26" max="6" value="0" step="0.5"
+                                    title="EQ Grave Deck B">
+                                <div class="knob-visual eq-lo" data-for="eq-lo-b"><div class="knob-indicator"></div></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Filter Section -->
+                    <div class="mixer-section mixer-filter">
+                        <div class="mixer-column">
+                            <div class="knob-container">
+                                <div class="knob-label">FILTER</div>
+                                <input type="range" id="filter-a" class="knob-input filter-knob" min="-100" max="100" value="0"
+                                    title="Filtro Deck A (Esq=LP, Dir=HP)">
+                                <div class="knob-visual filter" data-for="filter-a"><div class="knob-indicator"></div></div>
+                            </div>
+                        </div>
+                        <div class="mixer-column">
+                            <div class="knob-container">
+                                <div class="knob-label">FILTER</div>
+                                <input type="range" id="filter-b" class="knob-input filter-knob" min="-100" max="100" value="0"
+                                    title="Filtro Deck B (Esq=LP, Dir=HP)">
+                                <div class="knob-visual filter" data-for="filter-b"><div class="knob-indicator"></div></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Volume Faders + VU Meters -->
+                    <div class="mixer-section mixer-volumes">
+                        <div class="mixer-column">
+                            <div class="volume-fader-container">
+                                <canvas id="vu-meter-a" class="vu-meter" width="30" height="200"></canvas>
+                                <input type="range" id="volume-a" class="volume-fader" min="0" max="127" value="100" orient="vertical"
+                                    title="Volume Deck A">
+                                <div id="clip-indicator-a" class="clip-indicator" title="CLIP — Volume muito alto!">CLIP</div>
+                            </div>
+                        </div>
+                        <div class="mixer-column">
+                            <div class="volume-fader-container">
+                                <canvas id="vu-meter-b" class="vu-meter" width="30" height="200"></canvas>
+                                <input type="range" id="volume-b" class="volume-fader" min="0" max="127" value="100" orient="vertical"
+                                    title="Volume Deck B">
+                                <div id="clip-indicator-b" class="clip-indicator" title="CLIP — Volume muito alto!">CLIP</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Crossfader -->
+                    <div class="mixer-section mixer-crossfader">
+                        <div class="crossfader-label">A</div>
+                        <div class="crossfader-container">
+                            <input type="range" id="crossfader" class="crossfader" min="0" max="100" value="50"
+                                title="Crossfader — Deslize entre Deck A e Deck B">
+                        </div>
+                        <div class="crossfader-label">B</div>
+                    </div>
+
+                    <!-- Master Volume -->
+                    <div class="mixer-section mixer-master">
+                        <div class="master-control">
+                            <div class="knob-label">MASTER</div>
+                            <input type="range" id="master-volume" class="knob-input" min="0" max="150" value="80"
+                                title="Volume Master">
+                            <div class="knob-visual master" data-for="master-volume"><div class="knob-indicator"></div></div>
+                            <canvas id="vu-meter-master" class="vu-meter-master" width="60" height="20"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== DECK B ===== -->
+                <div id="deck-b" class="deck deck-b" data-deck="B">
+                    <!-- Track Info -->
+                    <div class="deck-info">
+                        <div class="deck-label">DECK B</div>
+                        <div class="deck-bpm-key">
+                            <div class="info-badge bpm-badge">
+                                <span class="info-label">BPM</span>
+                                <span id="deck-b-bpm" class="info-value">---</span>
+                            </div>
+                            <div class="info-badge key-badge">
+                                <span class="info-label">KEY</span>
+                                <span id="deck-b-key" class="info-value">--</span>
+                            </div>
+                        </div>
+                        <button id="deck-b-sync" class="btn-sync" title="Sincronizar BPM com outro deck">SYNC</button>
+                    </div>
+
+                    <!-- Jog Wheel -->
+                    <div class="jog-wheel-container">
+                        <div id="jog-wheel-b" class="jog-wheel" data-deck="B">
+                            <div class="jog-wheel-inner">
+                                <div class="jog-wheel-label">B</div>
+                                <div class="jog-wheel-dot"></div>
+                            </div>
+                            <svg class="jog-wheel-ring" viewBox="0 0 200 200">
+                                <circle cx="100" cy="100" r="95" fill="none" stroke="rgba(255,0,110,0.15)" stroke-width="2"/>
+                                <circle id="jog-progress-b" cx="100" cy="100" r="95" fill="none" stroke="rgba(255,0,110,0.6)" stroke-width="2"
+                                    stroke-dasharray="597" stroke-dashoffset="597" transform="rotate(-90 100 100)"/>
+                            </svg>
+                        </div>
+                    </div>
+
+                    <!-- Transport Controls -->
+                    <div class="transport-controls">
+                        <button id="deck-b-cue" class="btn-transport btn-cue" title="CUE — Define/retorna ao ponto de cue">CUE</button>
+                        <button id="deck-b-play" class="btn-transport btn-play" title="PLAY/PAUSE — Tocar ou pausar a música">▶</button>
+                        <button id="deck-b-stop" class="btn-transport btn-stop" title="STOP — Parar a música">⏹</button>
+                    </div>
+
+                    <!-- Pitch / Tempo Fader -->
+                    <div class="pitch-control">
+                        <div class="pitch-label">PITCH</div>
+                        <div class="pitch-fader-container">
+                            <input type="range" id="deck-b-pitch" class="pitch-fader" min="-8" max="8" value="0" step="0.1" orient="vertical"
+                                title="Ajuste de velocidade/pitch (±8%)">
+                            <div class="pitch-marks">
+                                <span>+8</span>
+                                <span>+4</span>
+                                <span class="pitch-zero">0</span>
+                                <span>-4</span>
+                                <span>-8</span>
+                            </div>
+                        </div>
+                        <div id="deck-b-pitch-display" class="pitch-display">0.0%</div>
+                        <div class="pitch-range-btns">
+                            <button class="btn-pitch-range active" data-range="8" data-deck="B">±8%</button>
+                            <button class="btn-pitch-range" data-range="16" data-deck="B">±16%</button>
+                            <button class="btn-pitch-range" data-range="50" data-deck="B">±50%</button>
+                        </div>
+                    </div>
+
+                    <!-- Hot Cues -->
+                    <div class="hot-cues">
+                        <div class="section-label">HOT CUE</div>
+                        <div class="hot-cue-grid">
+                            <button class="btn-hot-cue" data-deck="B" data-cue="1" style="--cue-color: #ff2d55">1</button>
+                            <button class="btn-hot-cue" data-deck="B" data-cue="2" style="--cue-color: #ff8c00">2</button>
+                            <button class="btn-hot-cue" data-deck="B" data-cue="3" style="--cue-color: #ffd60a">3</button>
+                            <button class="btn-hot-cue" data-deck="B" data-cue="4" style="--cue-color: #00ff88">4</button>
+                            <button class="btn-hot-cue" data-deck="B" data-cue="5" style="--cue-color: #00d4ff">5</button>
+                            <button class="btn-hot-cue" data-deck="B" data-cue="6" style="--cue-color: #5e5ce6">6</button>
+                            <button class="btn-hot-cue" data-deck="B" data-cue="7" style="--cue-color: #bf5af2">7</button>
+                            <button class="btn-hot-cue" data-deck="B" data-cue="8" style="--cue-color: #ff375f">8</button>
+                        </div>
+                    </div>
+
+                    <!-- Loop Controls -->
+                    <div class="loop-controls">
+                        <div class="section-label">LOOP</div>
+                        <div class="loop-auto-grid">
+                            <button class="btn-loop-auto" data-deck="B" data-beats="0.5">1/2</button>
+                            <button class="btn-loop-auto" data-deck="B" data-beats="1">1</button>
+                            <button class="btn-loop-auto" data-deck="B" data-beats="2">2</button>
+                            <button class="btn-loop-auto" data-deck="B" data-beats="4">4</button>
+                            <button class="btn-loop-auto" data-deck="B" data-beats="8">8</button>
+                            <button class="btn-loop-auto" data-deck="B" data-beats="16">16</button>
+                        </div>
+                        <div class="loop-manual">
+                            <button id="deck-b-loop-in" class="btn-loop-manual" data-deck="B" title="Definir ponto inicial do loop">IN</button>
+                            <button id="deck-b-loop-out" class="btn-loop-manual" data-deck="B" title="Definir ponto final do loop">OUT</button>
+                            <button id="deck-b-loop-toggle" class="btn-loop-toggle" data-deck="B" title="Ativar/desativar loop">LOOP</button>
+                        </div>
+                    </div>
+
+                    <!-- Beat Jump -->
+                    <div class="beat-jump advanced-control">
+                        <div class="section-label">BEAT JUMP</div>
+                        <div class="beat-jump-grid">
+                            <button class="btn-beat-jump" data-deck="B" data-beats="-16" title="Voltar 16 beats">◀◀16</button>
+                            <button class="btn-beat-jump" data-deck="B" data-beats="-4" title="Voltar 4 beats">◀4</button>
+                            <button class="btn-beat-jump" data-deck="B" data-beats="-1" title="Voltar 1 beat">◀1</button>
+                            <button class="btn-beat-jump" data-deck="B" data-beats="1" title="Avançar 1 beat">1▶</button>
+                            <button class="btn-beat-jump" data-deck="B" data-beats="4" title="Avançar 4 beats">4▶</button>
+                            <button class="btn-beat-jump" data-deck="B" data-beats="16" title="Avançar 16 beats">16▶▶</button>
+                        </div>
+                    </div>
+
+                    <!-- Load Track Button -->
+                    <div class="deck-load">
+                        <button id="deck-b-load" class="btn-load" title="Carregar música no Deck B">
+                            <span class="load-icon">📂</span> CARREGAR
+                        </button>
+                        <input type="file" id="deck-b-file" accept="audio/*" class="file-input" hidden>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- ===== EFFECTS SECTION ===== -->
+            <section id="effects-section" class="effects-section">
+                <!-- Deck A Effects -->
+                <div class="effects-rack" data-deck="A">
+                    <div class="effects-rack-header">
+                        <span class="effects-deck-label deck-a-color-text">FX — DECK A</span>
+                    </div>
+                    <div class="effects-grid">
+                        <div class="effect-unit" data-effect="echo" data-deck="A">
+                            <button class="btn-effect" data-effect="echo" data-deck="A">ECHO</button>
+                            <input type="range" class="effect-knob" data-param="mix" data-effect="echo" data-deck="A" min="0" max="100" value="50" title="Intensidade do Echo">
+                        </div>
+                        <div class="effect-unit" data-effect="reverb" data-deck="A">
+                            <button class="btn-effect" data-effect="reverb" data-deck="A">REVERB</button>
+                            <input type="range" class="effect-knob" data-param="mix" data-effect="reverb" data-deck="A" min="0" max="100" value="50" title="Intensidade do Reverb">
+                        </div>
+                        <div class="effect-unit" data-effect="delay" data-deck="A">
+                            <button class="btn-effect" data-effect="delay" data-deck="A">DELAY</button>
+                            <input type="range" class="effect-knob" data-param="mix" data-effect="delay" data-deck="A" min="0" max="100" value="50" title="Intensidade do Delay">
+                        </div>
+                        <div class="effect-unit" data-effect="flanger" data-deck="A">
+                            <button class="btn-effect" data-effect="flanger" data-deck="A">FLANGER</button>
+                            <input type="range" class="effect-knob" data-param="mix" data-effect="flanger" data-deck="A" min="0" max="100" value="50" title="Intensidade do Flanger">
+                        </div>
+                        <div class="effect-unit" data-effect="phaser" data-deck="A">
+                            <button class="btn-effect" data-effect="phaser" data-deck="A">PHASER</button>
+                            <input type="range" class="effect-knob" data-param="mix" data-effect="phaser" data-deck="A" min="0" max="100" value="50" title="Intensidade do Phaser">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Deck B Effects -->
+                <div class="effects-rack" data-deck="B">
+                    <div class="effects-rack-header">
+                        <span class="effects-deck-label deck-b-color-text">FX — DECK B</span>
+                    </div>
+                    <div class="effects-grid">
+                        <div class="effect-unit" data-effect="echo" data-deck="B">
+                            <button class="btn-effect" data-effect="echo" data-deck="B">ECHO</button>
+                            <input type="range" class="effect-knob" data-param="mix" data-effect="echo" data-deck="B" min="0" max="100" value="50" title="Intensidade do Echo">
+                        </div>
+                        <div class="effect-unit" data-effect="reverb" data-deck="B">
+                            <button class="btn-effect" data-effect="reverb" data-deck="B">REVERB</button>
+                            <input type="range" class="effect-knob" data-param="mix" data-effect="reverb" data-deck="B" min="0" max="100" value="50" title="Intensidade do Reverb">
+                        </div>
+                        <div class="effect-unit" data-effect="delay" data-deck="B">
+                            <button class="btn-effect" data-effect="delay" data-deck="B">DELAY</button>
+                            <input type="range" class="effect-knob" data-param="mix" data-effect="delay" data-deck="B" min="0" max="100" value="50" title="Intensidade do Delay">
+                        </div>
+                        <div class="effect-unit" data-effect="flanger" data-deck="B">
+                            <button class="btn-effect" data-effect="flanger" data-deck="B">FLANGER</button>
+                            <input type="range" class="effect-knob" data-param="mix" data-effect="flanger" data-deck="B" min="0" max="100" value="50" title="Intensidade do Flanger">
+                        </div>
+                        <div class="effect-unit" data-effect="phaser" data-deck="B">
+                            <button class="btn-effect" data-effect="phaser" data-deck="B">PHASER</button>
+                            <input type="range" class="effect-knob" data-param="mix" data-effect="phaser" data-deck="B" min="0" max="100" value="50" title="Intensidade do Phaser">
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===== DOCK INFERIOR: FILA + BIBLIOTECA ===== -->
+            <section id="bottom-dock" class="bottom-dock">
+
+                <!-- Fila sempre visível -->
+                <aside id="queue-panel" class="queue-panel">
+                    <header class="queue-panel-header">
+                        <div class="queue-panel-title">
+                            <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-queue"/></svg>
+                            <h2>Fila</h2>
+                            <span id="queue-count" class="queue-count">0 faixas</span>
+                        </div>
+                        <div class="queue-panel-actions">
+                            <button id="btn-play-playlist" class="btn-play-all btn-sm" title="Carregar playlist na fila e no deck ativo">
+                                <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-play"/></svg> Carregar
+                            </button>
+                            <div class="queue-panel-actions"></div>
+                            <button id="btn-skip-track" class="btn-automix btn-skip" title="Próxima faixa">
+                                <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-skip"/></svg>
+                            </button>
+                        </div>
+                    </header>
+                    <div id="queue-list" class="queue-list queue-list-vertical">
+                        <div class="queue-empty">
+                            <p>Nenhuma faixa na fila</p>
+                            <p class="queue-empty-hint">Selecione uma playlist e clique em ▶ numa faixa, ou use «Tocar» acima.</p>
+                        </div>
+                    </div>
+                    <div class="automix-bar" id="automix-section">
+                        <div class="automix-bar-row">
+                            <label class="automix-toggle-label">
+                                <input type="checkbox" id="automix-toggle">
+                                <span>Automix</span>
+                            </label>
+                            <span id="automix-status" class="automix-status">Desligado</span>
+                        </div>
+                        <div class="automix-bar-row automix-bar-controls">
+                            <select id="transition-mode" class="automix-select" title="Modo de transição">
+                                <option value="smart">Inteligente (Auto)</option>
+                                <option value="crossfade">Crossfade Clássico</option>
+                                <option value="beatmatch">Beat Match</option>
+                                <option value="filter">Filter Sweep</option>
+                                <option value="echo">Echo Out</option>
+                                <option value="bass">Bass Swap</option>
+                                <option value="energy">Energy Build</option>
+                                <option value="cut">Hard Cut</option>
+                                <option value="reverb">Reverb Wash</option>
+                            </select>
+                            <div class="crossfade-control">
+                                <label>Crossfade</label>
+                                <input type="range" id="crossfade-duration" min="1" max="12" value="8" step="1">
+                                <span id="crossfade-duration-label" class="crossfade-label">8s</span>
+                            </div>
+                            <button id="btn-shuffle" class="btn-automix" title="Ordem aleatória">
+                                <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-shuffle"/></svg>
+                            </button>
+                            <button id="btn-repeat-mode" class="btn-automix" title="Repetir">
+                                <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-repeat"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                </aside>
+
+                <!-- Biblioteca -->
+                <section id="library-section" class="library-section">
+                <div class="library-layout">
+                    <!-- Playlist Sidebar -->
+                    <aside id="playlist-sidebar" class="playlist-sidebar">
+                        <div class="playlist-sidebar-header">
+                            <h3>Playlists</h3>
+                            <button id="btn-new-playlist" class="btn-new-playlist" title="Nova playlist">+ Nova</button>
+                        </div>
+                        <p class="sidebar-active-name" id="sidebar-active-playlist">
+                            Ativa: <strong id="active-playlist-name">Nenhuma</strong>
+                        </p>
+                        <div id="playlist-sidebar-list" class="playlist-sidebar-list">
+                            <div class="playlist-empty-hint">
+                                <svg class="icon icon-lg" aria-hidden="true"><use href="#icon-music"/></svg>
+                                <p>Nenhuma playlist ainda</p>
+                                <p class="hint-small">Clique em + Nova</p>
+                            </div>
+                        </div>
+                    </aside>
+
+                    <nav class="library-nav" aria-label="Seções">
+                        <button class="library-tab active" data-tab="playlists">Faixas</button>
+                        <button class="library-tab" data-tab="library">Biblioteca</button>
+                        <button class="library-tab" data-tab="history">Histórico</button>
+                        <button class="library-tab" data-tab="suggestions">Sugestões</button>
+                    </nav>
+
+                    <!-- Main Content -->
+                    <div class="library-main">
+                        <div class="library-toolbar">
+                            <input type="search" id="library-search" class="search-input" placeholder="Buscar músicas...">
+                            <div class="library-actions">
+                                <button id="btn-add-to-playlist" class="btn-add-files" title="Adicionar músicas à playlist">
+                                    <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-plus"/></svg> Adicionar
+                                </button>
+                                <button id="btn-import-folder" class="btn-add-files btn-import-folder" title="Importar pasta inteira">
+                                    <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-folder"/></svg> Pasta
+                                </button>
+                                <button id="btn-add-files" class="btn-add-files" title="Adicionar à biblioteca">
+                                    <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-music"/></svg> Biblioteca
+                                </button>
+                            </div>
+                            <input type="file" id="playlist-file-input" accept="audio/*" multiple hidden>
+                            <input type="file" id="library-file-input" accept="audio/*" multiple hidden>
+                        </div>
+                        <div class="library-content">
+                            <!-- Playlist Tab -->
+                            <div id="playlist-list" class="library-list active" data-tab-content="playlists">
+                                <table class="library-table" id="playlist-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="col-num">#</th>
+                                            <th class="col-title">Título</th>
+                                            <th class="col-bpm">BPM</th>
+                                            <th class="col-key">Key</th>
+                                            <th class="col-duration">Duração</th>
+                                            <th class="col-energy">Energia</th>
+                                            <th class="col-actions">Ações</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="playlist-tracks-body">
+                                        <tr class="empty-row">
+                                            <td colspan="7">
+                                                <div class="empty-state-inline">
+                                                    <span>🎵</span>
+                                                    <p>Crie uma playlist e adicione músicas</p>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <!-- Library Tab -->
+                            <div id="library-list" class="library-list" data-tab-content="library">
+                                <div class="library-drop-zone" id="drop-zone">
+                                    <div class="drop-zone-content">
+                                        <span class="drop-icon">🎵</span>
+                                        <p>Arraste seus arquivos de áudio aqui</p>
+                                        <p class="drop-hint">ou clique em "Biblioteca" para selecionar</p>
+                                        <p class="drop-formats">Formatos: MP3, WAV, OGG, FLAC, AAC, M4A</p>
+                                    </div>
+                                </div>
+                                <table class="library-table" id="library-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="col-num">#</th>
+                                            <th class="col-title">Título</th>
+                                            <th class="col-bpm">BPM</th>
+                                            <th class="col-key">Key</th>
+                                            <th class="col-duration">Duração</th>
+                                            <th class="col-energy">Energia</th>
+                                            <th class="col-actions">Ações</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="library-table-body"></tbody>
+                                </table>
+                            </div>
+                    <!-- History Tab -->
+                    <div id="history-list" class="library-list" data-tab-content="history">
+                        <div class="empty-state">
+                            <span>📜</span>
+                            <p>Nenhuma música tocada ainda</p>
+                        </div>
+                    </div>
+                    <!-- AI Suggestions Tab -->
+                    <div id="suggestions-list" class="library-list" data-tab-content="suggestions">
+                        <div class="empty-state">
+                            <span>💡</span>
+                            <p>Carregue músicas para receber sugestões da IA</p>
+                        </div>
+                    </div>
+                        </div><!-- /.library-content -->
+                    </div><!-- /.library-main -->
+                </div><!-- /.library-layout -->
+                </section>
+
+            </section><!-- /.bottom-dock -->
+
+        </main>
+
+        <!-- ===== LEARNING MODE OVERLAY ===== -->
+        <div id="learning-overlay" class="learning-overlay hidden">
+            <div class="learning-panel">
+                <div class="learning-header">
+                    <h2>📚 Modo Aprendizado</h2>
+                    <button id="btn-close-learning" class="btn-close">✕</button>
+                </div>
+                <div class="learning-content">
+                    <div class="learning-nav">
+                        <button class="learning-nav-btn active" data-lesson="intro">🎓 Introdução</button>
+                        <button class="learning-nav-btn" data-lesson="beatmatch">🥁 Beatmatching</button>
+                        <button class="learning-nav-btn" data-lesson="transition">🔄 Transições</button>
+                        <button class="learning-nav-btn" data-lesson="eq">🎛️ Equalização</button>
+                        <button class="learning-nav-btn" data-lesson="effects">✨ Efeitos</button>
+                        <button class="learning-nav-btn" data-lesson="challenge">🏆 Desafios</button>
+                    </div>
+                    <div class="learning-body" id="learning-body">
+                        <!-- Dynamic lesson content -->
+                    </div>
+                    <div class="learning-progress">
+                        <div class="progress-bar">
+                            <div id="learning-progress-fill" class="progress-fill" style="width: 0%"></div>
+                        </div>
+                        <span id="learning-progress-text" class="progress-text">0% completo</span>
+                        <div class="learning-score">
+                            <span>⭐ Pontuação:</span>
+                            <span id="learning-score" class="score-value">0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== KEYBOARD SHORTCUTS OVERLAY ===== -->
+        <div id="shortcuts-overlay" class="shortcuts-overlay hidden">
+            <div class="shortcuts-panel">
+                <div class="shortcuts-header">
+                    <h2>⌨️ Atalhos de Teclado</h2>
+                    <button id="btn-close-shortcuts" class="btn-close">✕</button>
+                </div>
+                <div class="shortcuts-content">
+                    <div class="shortcuts-column">
+                        <h3 class="deck-a-color-text">Deck A</h3>
+                        <div class="shortcut-item"><kbd>Q</kbd> Play/Pause</div>
+                        <div class="shortcut-item"><kbd>W</kbd> Cue</div>
+                        <div class="shortcut-item"><kbd>E</kbd> Sync</div>
+                        <div class="shortcut-item"><kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> Hot Cues 1-4</div>
+                        <div class="shortcut-item"><kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd> Hot Cues 5-8</div>
+                        <div class="shortcut-item"><kbd>1</kbd>-<kbd>6</kbd> Loop Automático</div>
+                        <div class="shortcut-item"><kbd>R</kbd> Loop In</div>
+                        <div class="shortcut-item"><kbd>T</kbd> Loop Out</div>
+                    </div>
+                    <div class="shortcuts-column">
+                        <h3 class="deck-b-color-text">Deck B</h3>
+                        <div class="shortcut-item"><kbd>U</kbd> Play/Pause</div>
+                        <div class="shortcut-item"><kbd>I</kbd> Cue</div>
+                        <div class="shortcut-item"><kbd>O</kbd> Sync</div>
+                        <div class="shortcut-item"><kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> Hot Cues 1-4</div>
+                        <div class="shortcut-item"><kbd>B</kbd> <kbd>N</kbd> <kbd>M</kbd> <kbd>,</kbd> Hot Cues 5-8</div>
+                        <div class="shortcut-item"><kbd>7</kbd>-<kbd>0</kbd> Loop Automático</div>
+                        <div class="shortcut-item"><kbd>Y</kbd> Loop In</div>
+                        <div class="shortcut-item"><kbd>P</kbd> Loop Out</div>
+                    </div>
+                    <div class="shortcuts-column">
+                        <h3>Geral</h3>
+                        <div class="shortcut-item"><kbd>Espaço</kbd> Crossfader centro</div>
+                        <div class="shortcut-item"><kbd>←</kbd> <kbd>→</kbd> Mover crossfader</div>
+                        <div class="shortcut-item"><kbd>Tab</kbd> Alternar modo</div>
+                        <div class="shortcut-item"><kbd>?</kbd> Atalhos</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== SETTINGS OVERLAY ===== -->
+        <div id="settings-overlay" class="settings-overlay hidden">
+            <div class="settings-panel">
+                <div class="settings-header">
+                    <h2>⚙️ Configurações</h2>
+                    <button id="btn-close-settings" class="btn-close">✕</button>
+                </div>
+                <div class="settings-content">
+                    <div class="setting-group">
+                        <h3>Áudio</h3>
+                        <div class="setting-item">
+                            <label>Latência do Áudio</label>
+                            <select id="setting-latency">
+                                <option value="interactive">Baixa (Interativa)</option>
+                                <option value="balanced">Média (Balanceada)</option>
+                                <option value="playback">Alta (Reprodução)</option>
+                            </select>
+                        </div>
+                        <div class="setting-item">
+                            <label>Quantização</label>
+                            <select id="setting-quantize">
+                                <option value="off">Desligada</option>
+                                <option value="beat" selected>Por Beat</option>
+                                <option value="bar">Por Compasso</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <h3>Interface</h3>
+                        <div class="setting-item">
+                            <label>Velocidade da Waveform</label>
+                            <select id="setting-waveform-speed">
+                                <option value="slow">Lenta</option>
+                                <option value="normal" selected>Normal</option>
+                                <option value="fast">Rápida</option>
+                            </select>
+                        </div>
+                        <div class="setting-item">
+                            <label>Cores da Waveform</label>
+                            <select id="setting-waveform-color">
+                                <option value="frequency" selected>Por Frequência</option>
+                                <option value="mono">Monocromática</option>
+                                <option value="gradient">Gradiente</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <h3>Automix & Transições</h3>
+                        <div class="setting-item">
+                            <label>Duração padrão do Crossfade</label>
+                            <select id="setting-crossfade-default">
+                                <option value="3">3 segundos</option>
+                                <option value="5">5 segundos</option>
+                                <option value="8" selected>8 segundos</option>
+                                <option value="12">12 segundos</option>
+                            </select>
+                        </div>
+                        <div class="setting-item">
+                            <label>Modo de transição padrão</label>
+                            <select id="setting-transition-default">
+                                <option value="smart" selected>Inteligente (Auto)</option>
+                                <option value="crossfade">Crossfade Clássico</option>
+                                <option value="beatmatch">Beat Match</option>
+                                <option value="filter">Filter Sweep</option>
+                            </select>
+                        </div>
+                        <div class="setting-item">
+                            <label>Antecipação da transição</label>
+                            <select id="setting-transition-anticipation">
+                                <option value="early">Antecipada (mais suave)</option>
+                                <option value="normal" selected>Normal</option>
+                                <option value="late">Tardia (mais energia)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <h3>Assistente IA</h3>
+                        <div class="setting-item">
+                            <label>Nível de Dicas</label>
+                            <select id="setting-ai-level">
+                                <option value="verbose">Detalhado (mais dicas)</option>
+                                <option value="normal" selected>Normal</option>
+                                <option value="minimal">Mínimo</option>
+                                <option value="off">Desligado</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== TOOLTIP CONTAINER ===== -->
+        <div id="tooltip" class="tooltip hidden">
+            <div class="tooltip-content" id="tooltip-content"></div>
+        </div>
+
+        <!-- ===== NOTIFICATION CONTAINER ===== -->
+        <div id="notifications" class="notifications"></div>
+
+    </div>
+
+    <!-- ===== SCRIPTS (load order matters) ===== -->
+    <script src="js/utils.js"></script>
+    <script src="js/audio-engine.js"></script>
+    <script src="js/deck.js"></script>
+    <script src="js/mixer.js"></script>
+    <script src="js/effects.js"></script>
+    <script src="js/waveform.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/library.js"></script>
+    <script src="js/playlists.js"></script>
+    <script src="js/automix.js"></script>
+    <script src="js/ai-assistant.js"></script>
+    <script src="js/learning.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
