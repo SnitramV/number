@@ -79,6 +79,27 @@ MixMaster.Utils = {
         }, duration);
     },
 
+    iconHtml(name, className = 'icon icon-sm') {
+        return `<svg class="${className}" aria-hidden="true"><use href="#icon-${name}"/></svg>`;
+    },
+
+    setPlayButtonState(btn, playing) {
+        if (!btn) return;
+        btn.classList.toggle('is-playing', !!playing);
+        btn.setAttribute('aria-label', playing ? 'Pausar' : 'Tocar');
+    },
+
+    isTypingTarget(el) {
+        if (!el) return false;
+        const tag = el.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+        return el.isContentEditable;
+    },
+
+    isSpaceKey(e) {
+        return e.key === ' ' || e.key === 'Spacebar' || e.code === 'Space';
+    },
+
     // Roda de Camelot para compatibilidade de tons
     CAMELOT_WHEEL: {
         '8B': 'C', '3B': 'Db', '10B': 'D', '5B': 'Eb', '12B': 'E', '7B': 'F',
@@ -115,6 +136,30 @@ MixMaster.Utils = {
         };
         const num = parseInt(key);
         return colors[num] || '#ffffff';
+    },
+
+    // Similaridade de cosseno entre dois vetores de embedding (ex: YAMNet).
+    // Retorna null se qualquer um dos dois faltar ou tiver dimensão diferente
+    // — quem chama trata null como "sem dado de vibe, não soma nada ao score".
+    cosineSimilarity(a, b) {
+        if (!a || !b || a.length !== b.length) return null;
+        let dot = 0, normA = 0, normB = 0;
+        for (let i = 0; i < a.length; i++) {
+            dot += a[i] * b[i];
+            normA += a[i] * a[i];
+            normB += b[i] * b[i];
+        }
+        if (normA === 0 || normB === 0) return null;
+        return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+    },
+
+    updateSpotifyRangeProgress(slider) {
+        if (!slider) return;
+        const min = parseFloat(slider.min) || 0;
+        const max = parseFloat(slider.max) || 100;
+        const val = parseFloat(slider.value);
+        const pct = max === min ? 0 : ((val - min) / (max - min)) * 100;
+        slider.style.setProperty('--range-progress', `${pct}%`);
     }
 };
 

@@ -10,7 +10,17 @@ MixMaster.Shortcuts = class Shortcuts {
         this.handlers = new Map();
         this.bindings = JSON.parse(JSON.stringify(MixMaster.Shortcuts.DEFAULT_BINDINGS));
         this.capturingAction = null;
-        this.globalEnabled = true;
+        // Desligado por padrão: isto registra um atalho GLOBAL de verdade
+        // (Electron globalShortcut, nível de SO) — enquanto registrado, a
+        // tecla escolhida (Espaço, por padrão) é engolida pelo SO inteiro,
+        // não só pelo app. Isso incluía o próprio MixMaster com foco: um
+        // campo de texto (buscar, renomear playlist, etc.) nunca recebia o
+        // espaço digitado, porque o SO já tinha entregado a tecla pro
+        // atalho global antes de chegar no input. Com true por padrão, todo
+        // usuário novo tinha a barra de espaço quebrada em QUALQUER
+        // aplicativo (inclusive fora do MixMaster) assim que abria o app,
+        // sem nunca ter pedido isso — agora é opt-in via Configurações.
+        this.globalEnabled = false;
         this._saveTimer = null;
         this._ready = this._loadFromStorage();
         this._registerDefaultHandlers();
@@ -166,11 +176,6 @@ MixMaster.Shortcuts = class Shortcuts {
 
     _modifiersMatch(expected, actual) {
         const exp = expected || [];
-        const hasCtrl = exp.includes('ctrl');
-        const hasAlt = exp.includes('alt');
-        const hasShift = exp.includes('shift');
-        const ctrl = hasCtrl ? (actual.includes('ctrl') || actual.ctrl) : !(actual.includes?.('ctrl') || actual.ctrl);
-        // Simpler approach - pass event modifiers in handleKeydown
         return JSON.stringify(exp.sort()) === JSON.stringify((actual || []).sort());
     }
 
@@ -183,9 +188,12 @@ MixMaster.Shortcuts = class Shortcuts {
     }
 
     _bindingMatchesEvent(binding, e) {
-        const eventKey = e.key.length === 1 ? e.key.toLowerCase() : e.key;
         const bindingKey = binding.key.length === 1 ? binding.key.toLowerCase() : binding.key;
-        if (eventKey !== bindingKey) return false;
+        let eventKey = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+        if (MixMaster.Utils.isSpaceKey(e) && (bindingKey === ' ' || binding.key === 'Spacebar')) {
+            eventKey = ' ';
+        }
+        if (eventKey !== bindingKey && !(MixMaster.Utils.isSpaceKey(e) && bindingKey === ' ')) return false;
 
         const expected = binding.modifiers || [];
         const actual = this._eventModifiers(e);
@@ -206,8 +214,7 @@ MixMaster.Shortcuts = class Shortcuts {
             if (!this._bindingMatchesEvent(binding, e)) continue;
             const handler = this.handlers.get(action);
             if (handler) {
-                const prevent = handler(e);
-                if (prevent !== false) e.preventDefault();
+                handler(e);
                 return true;
             }
         }
@@ -280,18 +287,18 @@ MixMaster.Shortcuts = class Shortcuts {
 
         this.register('global.crossfaderCenter', () => {
             const cf = document.getElementById('crossfader');
-            if (cf) { cf.value = 50; this.app.mixer.setCrossfader(50); }
+            if (cf) { cf.value = 50; this.app.mixer.setCrossfader(50, { manual: true }); }
         });
 
         this.register('global.crossfaderLeft', (e) => {
             const cf = document.getElementById('crossfader');
-            if (cf) { cf.value = Math.max(0, parseInt(cf.value) - 5); this.app.mixer.setCrossfader(parseInt(cf.value)); }
+            if (cf) { cf.value = Math.max(0, parseInt(cf.value) - 5); this.app.mixer.setCrossfader(parseInt(cf.value), { manual: true }); }
             return true;
         });
 
         this.register('global.crossfaderRight', (e) => {
             const cf = document.getElementById('crossfader');
-            if (cf) { cf.value = Math.min(100, parseInt(cf.value) + 5); this.app.mixer.setCrossfader(parseInt(cf.value)); }
+            if (cf) { cf.value = Math.min(100, parseInt(cf.value) + 5); this.app.mixer.setCrossfader(parseInt(cf.value), { manual: true }); }
             return true;
         });
 

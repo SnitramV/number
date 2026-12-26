@@ -104,6 +104,9 @@ MixMaster.SpotifyMatcher = {
         }
         if (registryEntry.key) {
             localTrack.key = registryEntry.key;
+            // Dado real da Spotify — não é mais uma estimativa, então não
+            // faz sentido carregar a confiança da detecção local antiga.
+            localTrack.keyConfidence = null;
         }
         if (registryEntry.energy != null) {
             localTrack.energy = registryEntry.energy;

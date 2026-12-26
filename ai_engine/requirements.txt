@@ -1,0 +1,5 @@
+# Versões fixadas numa faixa testada com este analyzer.py — sem pin, um
+# `pip install` futuro podia puxar uma versão nova do librosa/numpy com
+# mudanças de assinatura (ex: beat_track) e quebrar a análise sem aviso.
+librosa==0.11.0
+numpy>=2.1,<3

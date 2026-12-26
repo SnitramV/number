@@ -22,6 +22,7 @@ MixMaster.UI = class UI {
             this._bindEffectControls();
             this._bindModeToggle();
             this._bindOverlays();
+            this._bindTransitionEditor();
             this._bindSeekControls();
             this._bindKeyboardShortcuts();
             this._initKnobVisuals();
@@ -62,7 +63,8 @@ MixMaster.UI = class UI {
                     }
                     const arrayBuffer = await file.arrayBuffer();
                     const audioBuffer = await this.app.engine.decodeAudio(arrayBuffer);
-                    await deck.loadTrack(audioBuffer, file.name);
+                    const filePath = window.electronAPI?.getPathForFile?.(file) || null;
+                    await deck.loadTrack(audioBuffer, file.name, null, { filePath });
 
                     if (this.app.trackMarkers) {
                         this.app.trackMarkers.restoreToDeck(deck, deckId);
@@ -72,6 +74,9 @@ MixMaster.UI = class UI {
                     this._updateDeckInfo(deckId);
                     this.app.waveform.setDeck(deckId, deck);
                     this.app.waveform.renderOverview(deckId);
+                    if (this.transitionEditorOpen) {
+                        this.app.waveform.refreshStackedWaveforms();
+                    }
 
                     // Adicionar à biblioteca
                     if (this.app.library) {
@@ -126,9 +131,31 @@ MixMaster.UI = class UI {
             });
         }
 
+        const clearBtn = document.getElementById(`deck-${d}-clear`);
+        if (clearBtn) {
+            clearBtn.addEventListener('click', () => {
+                if (!deck.buffer) return;
+                deck.clear();
+                this._clearDeckWaveform(deckId);
+                this._updateDeckInfo(deckId);
+                this._updateDeckUI(deckId);
+                if (this.app.automix) this.app.automix.onDeckClear(deckId);
+                MixMaster.Utils.setPlayButtonState(playBtn, false);
+                if (playBtn) playBtn.classList.remove('active');
+            });
+        }
+
         // --- Pitch Fader ---
         const pitchFader = document.getElementById(`deck-${d}-pitch`);
         const pitchDisplay = document.getElementById(`deck-${d}-pitch-display`);
+        const keyLockBtn = document.getElementById(`deck-${d}-keylock`);
+        const resetPitch = () => {
+            if (pitchFader) pitchFader.value = 0;
+            deck.setPitch(0);
+            if (pitchDisplay) pitchDisplay.textContent = '0.0%';
+            this._updateDeckUI(deckId);
+        };
+
         if (pitchFader) {
             pitchFader.addEventListener('input', () => {
                 const val = -parseFloat(pitchFader.value); // Invert: up = faster
@@ -137,11 +164,25 @@ MixMaster.UI = class UI {
                     pitchDisplay.textContent = (val >= 0 ? '+' : '') + val.toFixed(1) + '%';
                 }
             });
-            // Double-click to reset
-            pitchFader.addEventListener('dblclick', () => {
-                pitchFader.value = 0;
-                deck.setPitch(0);
-                if (pitchDisplay) pitchDisplay.textContent = '0.0%';
+            pitchFader.addEventListener('dblclick', resetPitch);
+        }
+        if (pitchDisplay) {
+            pitchDisplay.style.cursor = 'pointer';
+            pitchDisplay.title = 'Clique para resetar o pitch (0%)';
+            pitchDisplay.addEventListener('click', resetPitch);
+        }
+
+        // --- Reset BPM (botão dedicado, ao lado do SYNC) ---
+        // Reaproveita o mesmo resetPitch() do fader/display acima. Existe porque
+        // o Automix/transição gradual ajustam o pitch do deck de entrada
+        // automaticamente (deck.syncTo), e nem todo mundo descobre o duplo-clique
+        // no fader como forma de desfazer isso.
+        const resetBpmBtn = document.getElementById(`deck-${d}-reset-bpm`);
+        if (resetBpmBtn) {
+            resetBpmBtn.addEventListener('click', () => {
+                if (!deck.buffer) return;
+                resetPitch();
+                MixMaster.Utils.showNotification(`Deck ${deckId}: BPM resetado para o original`, 'info');
             });
         }
 
@@ -160,12 +201,63 @@ MixMaster.UI = class UI {
             });
         });
 
+        // --- Master Tempo / Key Lock ---
+        if (keyLockBtn) {
+            // Key Lock depende do worklet do SoundTouch já ter carregado
+            // (engine.initSoundTouch(), que roda e se resolve ANTES de
+            // ui.init() — ver app.js#init). Sem isto o botão ficava
+            // clicável mesmo quando o worklet falhou (ex: arquivo ausente,
+            // AudioWorklet indisponível): o clique "ligava" visualmente,
+            // mas _ensureSoundTouchNode() falhava em silêncio e a
+            // reprodução caía pro playbackRate cru — o tom mudava com o
+            // andamento mesmo com o botão mostrando "ativo".
+            if (!this.app.engine?._soundTouchReady) {
+                keyLockBtn.disabled = true;
+                keyLockBtn.classList.add('is-disabled');
+                keyLockBtn.title = 'Key Lock indisponível — o processador de áudio (SoundTouch) não carregou nesta sessão.';
+            }
+            keyLockBtn.addEventListener('click', async () => {
+                if (keyLockBtn.disabled) return;
+                await deck.toggleKeyLock();
+                keyLockBtn.classList.toggle('active', deck.keyLock);
+                MixMaster.Utils.showNotification(
+                    deck.keyLock
+                        ? `Deck ${deckId}: Master Tempo ON — tom preservado`
+                        : `Deck ${deckId}: Master Tempo OFF — pitch nativo`,
+                    'info'
+                );
+            });
+            // ANTES o botão só refletia deck.keyLock dentro do próprio
+            // handler de clique — se o estado mudasse por outro caminho
+            // (ex: automix.js liga o keyLock sozinho ao preparar uma
+            // transição com "Match de beats", via syncTo({preservePitch})),
+            // o botão continuava mostrando "desligado" mesmo com o Key
+            // Lock/SoundTouch já ativo, o que engana visualmente o DJ sobre
+            // se o tom está sendo preservado ou não. deck.setKeyLock() já
+            // emitia 'keyLockChange' pra isso — só faltava alguém escutar.
+            deck.on('keyLockChange', (locked) => {
+                keyLockBtn.classList.toggle('active', !!locked);
+            });
+        }
+
         // --- Sync ---
         const syncBtn = document.getElementById(`deck-${d}-sync`);
         if (syncBtn) {
-            syncBtn.addEventListener('click', () => {
+            syncBtn.addEventListener('click', async () => {
                 const otherDeck = deckId === 'A' ? this.app.deckB : this.app.deckA;
-                deck.syncTo(otherDeck);
+                // preservePitch: true — mesma escolha que o Automix já faz
+                // internamente (ver automix.js#_runAutomixTransition) ao
+                // sincronizar decks. Sem isto, "Match de beats" manual
+                // (este botão) e o Sync automático do Automix se comportavam
+                // diferente: o automático sempre preservava o tom (ligando o
+                // Key Lock sozinho), o manual mudava o tom junto com o
+                // andamento — o mesmo botão, dois resultados diferentes
+                // dependendo de quem o aciona. Precisa de `await` aqui:
+                // com preservePitch, syncTo() passa a ter um ponto de
+                // espera real (setKeyLock -> play()), e o fader/notificação
+                // abaixo leem deck.pitchValue/getEffectiveBPM() — sem
+                // esperar, liam o valor de ANTES do sync terminar.
+                await deck.syncTo(otherDeck, { preservePitch: true });
                 syncBtn.classList.add('active');
                 setTimeout(() => syncBtn.classList.remove('active'), 1000);
                 // Update pitch fader
@@ -269,9 +361,9 @@ MixMaster.UI = class UI {
                 // Convert rotation to time: full rotation = 2 seconds
                 const timeShift = (delta / (2 * Math.PI)) * 2;
                 const newTime = MixMaster.Utils.clamp(
-                    deck.getCurrentTime() + timeShift, 0, deck.duration
+                    deck.getCurrentTime() + timeShift, 0, deck.playableDuration
                 );
-                deck.seek(newTime / deck.duration);
+                deck.seek(newTime / deck.playableDuration);
                 lastAngle = angle;
             });
 
@@ -283,13 +375,17 @@ MixMaster.UI = class UI {
 
         // --- Deck Events ---
         deck.on('play', () => {
-            if (playBtn) { playBtn.textContent = '⏸'; playBtn.classList.add('active'); }
+            MixMaster.Utils.setPlayButtonState(playBtn, true);
+            if (playBtn) playBtn.classList.add('active');
+            if (this.app.automix) this.app.automix.onDeckPlay(deckId);
         });
         deck.on('pause', () => {
-            if (playBtn) { playBtn.textContent = '▶'; playBtn.classList.remove('active'); }
+            MixMaster.Utils.setPlayButtonState(playBtn, false);
+            if (playBtn) playBtn.classList.remove('active');
         });
         deck.on('stop', () => {
-            if (playBtn) { playBtn.textContent = '▶'; playBtn.classList.remove('active'); }
+            MixMaster.Utils.setPlayButtonState(playBtn, false);
+            if (playBtn) playBtn.classList.remove('active');
         });
         deck.on('loaded', () => {
             this._updateDeckInfo(deckId);
@@ -372,17 +468,31 @@ MixMaster.UI = class UI {
                     mixer.setVolume(deckId, parseInt(volInput.value));
                 });
             }
+
+            const pflBtn = document.getElementById(`pfl-${d}`);
+            if (pflBtn) {
+                pflBtn.addEventListener('click', () => {
+                    const active = mixer.togglePFL(deckId);
+                    pflBtn.classList.toggle('active', active);
+                    MixMaster.Utils.showNotification(
+                        active
+                            ? `PFL Deck ${deckId} — pré-escuta nos fones`
+                            : `PFL Deck ${deckId} desligado`,
+                        'info', 2000
+                    );
+                });
+            }
         });
 
         // --- Crossfader ---
         const crossfader = document.getElementById('crossfader');
         if (crossfader) {
             crossfader.addEventListener('input', () => {
-                mixer.setCrossfader(parseInt(crossfader.value));
+                mixer.setCrossfader(parseInt(crossfader.value), { manual: true });
             });
             crossfader.addEventListener('dblclick', () => {
                 crossfader.value = 50;
-                mixer.setCrossfader(50);
+                mixer.setCrossfader(50, { manual: true });
             });
         }
 
@@ -533,6 +643,60 @@ MixMaster.UI = class UI {
     }
 
     // ============================================================
+    // TRANSITION EDITOR
+    // ============================================================
+    _bindTransitionEditor() {
+        this.transitionEditorOpen = false;
+
+        const editor = document.getElementById('transition-editor');
+        const btnOpen = document.getElementById('btn-transition-editor');
+        const btnClose = document.getElementById('btn-transition-editor-close');
+        const barsSelect = document.getElementById('transition-bars-select');
+        const hideSections = [
+            document.getElementById('waveform-section'),
+            document.getElementById('decks-section'),
+            document.getElementById('effects-section')
+        ];
+        const workspace = document.getElementById('workspace');
+
+        if (!editor || !this.app.waveform) return;
+
+        const openEditor = () => {
+            this.transitionEditorOpen = true;
+            editor.classList.remove('hidden');
+            hideSections.forEach((el) => el?.classList.add('hidden'));
+            workspace?.classList.add('transition-editor-mode');
+            btnOpen?.classList.add('active');
+            this.app.waveform.setTransitionEditorActive(true);
+            this.app.waveform.refreshStackedWaveforms();
+        };
+
+        const closeEditor = () => {
+            this.transitionEditorOpen = false;
+            editor.classList.add('hidden');
+            hideSections.forEach((el) => el?.classList.remove('hidden'));
+            workspace?.classList.remove('transition-editor-mode');
+            btnOpen?.classList.remove('active');
+            this.app.waveform.setTransitionEditorActive(false);
+        };
+
+        btnOpen?.addEventListener('click', () => {
+            if (this.transitionEditorOpen) closeEditor();
+            else openEditor();
+        });
+
+        btnClose?.addEventListener('click', closeEditor);
+
+        barsSelect?.addEventListener('change', (e) => {
+            const bars = parseInt(e.target.value, 10) || 8;
+            this.app.waveform.setTransitionBars(bars);
+            if (this.transitionEditorOpen) {
+                this.app.waveform.refreshStackedWaveforms();
+            }
+        });
+    }
+
+    // ============================================================
     // SEEK / SCRUB
     // ============================================================
     _positionFromPointer(el, clientX) {
@@ -559,9 +723,9 @@ MixMaster.UI = class UI {
 
         const applyScrub = (clientX, commit) => {
             const deck = getDeck();
-            if (!deck || !deck.buffer || !deck.duration) return;
+            if (!deck || !deck.buffer || !deck.playableDuration) return;
             const position = this._positionFromPointer(el, clientX);
-            deck.scrubTo(position * deck.duration);
+            deck.scrubTo(position * deck.playableDuration);
             if (commit) deck.commitScrub();
         };
 
@@ -612,11 +776,13 @@ MixMaster.UI = class UI {
     // ============================================================
     _bindKeyboardShortcuts() {
         document.addEventListener('keydown', (e) => {
-            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
-            if (this.app.shortcuts) {
-                this.app.shortcuts.handleKeydown(e);
+            if (MixMaster.Utils.isTypingTarget(e.target)) return;
+            if (this.app.shortcuts?.capturingAction) return;
+            if (this.app.shortcuts?.handleKeydown(e)) {
+                e.preventDefault();
+                e.stopPropagation();
             }
-        });
+        }, true);
     }
 
     // ============================================================
@@ -643,6 +809,11 @@ MixMaster.UI = class UI {
         const normalized = (value - min) / (max - min); // 0 to 1
         const rotation = -135 + normalized * 270; // -135 to +135
         indicator.style.transform = `translateX(-50%) rotate(${rotation}deg)`;
+        // O ponto de pivô (transform-origin) fica só no CSS — ele muda
+        // conforme o tamanho do knob (janela normal vs. layout compacto
+        // da janela destacada), e um valor fixo aqui sobrescrevia essa
+        // adaptação via inline style, fazendo o indicador girar em torno
+        // do ponto errado e "sair" do círculo nos knobs menores.
     }
 
     _bindKnobDrag() {
@@ -665,10 +836,11 @@ MixMaster.UI = class UI {
             input.dispatchEvent(new Event('input', { bubbles: true }));
         };
 
-        document.querySelectorAll('.knob-visual').forEach((knob) => {
-            const inputId = knob.dataset.for;
+        document.querySelectorAll('.knob-container').forEach((container) => {
+            const knob = container.querySelector('.knob-visual');
+            const inputId = knob?.dataset.for;
             const input = inputId ? document.getElementById(inputId) : null;
-            if (!input) return;
+            if (!knob || !input) return;
 
             let dragging = false;
             let startY = 0;
@@ -685,6 +857,7 @@ MixMaster.UI = class UI {
                 if (!dragging) return;
                 dragging = false;
                 knob.classList.remove('knob-dragging');
+                container.classList.remove('knob-dragging');
                 window.removeEventListener('mousemove', onMove);
                 window.removeEventListener('mouseup', endDrag);
                 window.removeEventListener('touchmove', onMove);
@@ -692,10 +865,12 @@ MixMaster.UI = class UI {
             };
 
             const startDrag = (e) => {
+                if (e.button != null && e.button !== 0) return;
                 dragging = true;
                 startY = e.clientY ?? e.touches[0].clientY;
                 startVal = parseFloat(input.value);
                 knob.classList.add('knob-dragging');
+                container.classList.add('knob-dragging');
                 e.preventDefault();
                 window.addEventListener('mousemove', onMove);
                 window.addEventListener('mouseup', endDrag);
@@ -703,9 +878,9 @@ MixMaster.UI = class UI {
                 window.addEventListener('touchend', endDrag);
             };
 
-            knob.addEventListener('mousedown', startDrag);
-            knob.addEventListener('touchstart', startDrag, { passive: false });
-            knob.addEventListener('dblclick', () => {
+            container.addEventListener('mousedown', startDrag);
+            container.addEventListener('touchstart', startDrag, { passive: false });
+            container.addEventListener('dblclick', () => {
                 const defaultVal = input.id.includes('eq') || input.id.includes('filter')
                     ? 0
                     : input.id === 'master-volume'
@@ -934,7 +1109,7 @@ MixMaster.UI = class UI {
                     progressEl.style.width = `${pct}%`;
                 }
                 if (timeEl) {
-                    timeEl.textContent = `${MixMaster.Utils.formatTime(deck.getCurrentTime())} / ${MixMaster.Utils.formatTime(deck.duration)}`;
+                    timeEl.textContent = `${MixMaster.Utils.formatTime(deck.getCurrentTime())} / ${MixMaster.Utils.formatTime(deck.playableDuration)}`;
                 }
             }
         };
@@ -1044,14 +1219,15 @@ MixMaster.UI = class UI {
             input.addEventListener('mouseleave', hide);
         });
 
-        // Knobs visuais também disparam tooltip durante drag
-        document.querySelectorAll('.knob-visual').forEach(knob => {
-            const inputId = knob.dataset.for;
+        // Knobs: tooltip durante arraste no container inteiro
+        document.querySelectorAll('.knob-container').forEach(container => {
+            const knob = container.querySelector('.knob-visual');
+            const inputId = knob?.dataset.for;
             const input = inputId ? document.getElementById(inputId) : null;
             if (!input || !formatters[inputId]) return;
 
-            knob.addEventListener('mousedown', (e) => show(input, e));
-            knob.addEventListener('touchstart', (e) => show(input, e.touches[0]), { passive: true });
+            container.addEventListener('mousedown', (e) => show(input, e));
+            container.addEventListener('touchstart', (e) => show(input, e.touches[0]), { passive: true });
         });
 
         window.addEventListener('mouseup', hide);
@@ -1234,7 +1410,8 @@ MixMaster.UI = class UI {
         const setCollapsed = (collapsed) => {
             layout.classList.toggle('sidebar-collapsed', collapsed);
             if (toggleBtn) {
-                toggleBtn.textContent = collapsed ? '▶' : '◀';
+                const icon = toggleBtn.querySelector('use');
+                if (icon) icon.setAttribute('href', collapsed ? '#icon-chevron-right' : '#icon-chevron-left');
                 toggleBtn.title = collapsed ? 'Expandir barra de playlists' : 'Recolher barra de playlists';
                 toggleBtn.setAttribute('aria-expanded', String(!collapsed));
             }
@@ -1262,7 +1439,7 @@ MixMaster.UI = class UI {
         if (!deck || !deck.buffer) return;
 
         const currentTime = deck.getCurrentTime();
-        const duration = deck.duration;
+        const duration = deck.playableDuration || deck.duration;
         const remaining = duration - currentTime;
 
         const elapsedEl = document.getElementById(`deck-${d}-time-elapsed`);
@@ -1276,6 +1453,28 @@ MixMaster.UI = class UI {
         // Alerta quando falta pouco tempo (menos de 30s)
         if (remainEl) {
             remainEl.classList.toggle('warning', remaining < 30 && remaining > 0 && deck.isPlaying);
+        }
+    }
+
+    _updateDeckUI(deckId) {
+        const d = deckId.toLowerCase();
+        const deck = deckId === 'A' ? this.app.deckA : this.app.deckB;
+        if (!deck) return;
+
+        const bpmEl = document.getElementById(`deck-${d}-bpm`);
+        if (bpmEl) {
+            bpmEl.textContent = deck.bpm ? deck.getEffectiveBPM().toFixed(1) : '---';
+        }
+
+        const pitchDisplay = document.getElementById(`deck-${d}-pitch-display`);
+        const pitchFader = document.getElementById(`deck-${d}-pitch`);
+        if (pitchDisplay) {
+            pitchDisplay.textContent = deck.pitchValue === 0
+                ? '0.0%'
+                : (deck.pitchValue >= 0 ? '+' : '') + deck.pitchValue.toFixed(1) + '%';
+        }
+        if (pitchFader) {
+            pitchFader.value = -deck.pitchValue;
         }
     }
 
@@ -1312,6 +1511,19 @@ MixMaster.UI = class UI {
 
         const nameEl = document.getElementById(`deck-${d}-track-name`);
         if (nameEl) nameEl.textContent = deck.fileName || 'Sem música carregada';
+    }
+
+    _clearDeckWaveform(deckId) {
+        const canvases = document.querySelectorAll(`#waveform-container-${deckId.toLowerCase()} canvas`);
+        canvases.forEach(canvas => {
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+            ctx.fillStyle = canvas.classList.contains('waveform-detail') ? '#0a0a0a' : '#111';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        });
+        if (this.app.waveform?._overviewImageData) {
+            this.app.waveform._overviewImageData[deckId] = null;
+        }
     }
 
     _updateHotCueButtons(deckId) {

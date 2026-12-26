@@ -120,6 +120,264 @@ window.MixMaster.Effects = class Effects extends MixMaster.EventEmitter {
     setEffectMix(deckId, effectType, value) {
         this.setEffectParam(deckId, effectType, 'mix', value);
     }
+
+    /**
+     * Cauda de efeito (FX tail) — alimenta reverb/delay com um trecho do fim
+     * da faixa e aplica um decaimento no envio (wet), simulando a cauda
+     * sonora que continua tocando depois do sinal seco ser cortado/reduzido.
+     *
+     * `options` (ou um número, por compatibilidade) aceita:
+     *   - variant: 'reverb_central' | 'reverb_corte_final' | 'reverb_final' | 'meio_corte_eco'
+     *     define QUAL efeito usar (reverb ou eco) e o "personagem" da cauda.
+     *   - tailDurationSec: quantos segundos do fim da faixa são capturados p/ a cauda.
+     *   - decaySec: quão rápido o wet decai — bem curto (corte abrupto) ou longo (decaimento natural).
+     */
+    playFxTail(deckId, deck, options = 1.5) {
+        if (!deck?.buffer || !this.engine?.ctx) return;
+
+        const opts = typeof options === 'number' ? { tailDurationSec: options } : (options || {});
+        const variant = opts.variant || 'reverb_final';
+        const tailDurationSec = Math.max(1.2, opts.tailDurationSec ?? 1.5);
+        // Toda variante de Eco/Delay (sufixo '_eco' ou '_atraso' — as 8 chaves
+        // em automix.js#_effectTailOptions) usa eco (delay com feedback +
+        // damping — ver _createEcho); as variantes de reverb usam reverb.
+        // ANTES só 'meio_corte_eco' era reconhecida aqui — as outras 7
+        // variantes de eco/atraso (adicionadas depois em _effectTailOptions)
+        // caíam no 'else' e tocavam reverb no lugar de eco, nome e som não
+        // batiam.
+        const isEchoVariant = variant.endsWith('_eco') || variant.endsWith('_atraso');
+        const forcedEffectType = isEchoVariant ? 'echo' : 'reverb';
+        const decaySec = opts.decaySec ?? (variant === 'reverb_corte_final' ? 0.15 : 3.0);
+
+        const ctx = this.engine.ctx;
+        const currentPlayable = deck.getCurrentTime();
+        const tailStartPlayable = Math.max(0, currentPlayable - tailDurationSec);
+        const bufferOffset = deck._bufferOffsetFromPlayable
+            ? deck._bufferOffsetFromPlayable(tailStartPlayable)
+            : tailStartPlayable;
+
+        const tailBuffer = ctx.createBuffer(
+            deck.buffer.numberOfChannels,
+            Math.ceil(tailDurationSec * deck.buffer.sampleRate),
+            deck.buffer.sampleRate
+        );
+
+        for (let ch = 0; ch < deck.buffer.numberOfChannels; ch++) {
+            const src = deck.buffer.getChannelData(ch);
+            const dst = tailBuffer.getChannelData(ch);
+            const startSample = Math.floor(bufferOffset * deck.buffer.sampleRate);
+            for (let i = 0; i < dst.length && startSample + i < src.length; i++) {
+                dst[i] = src[startSample + i];
+            }
+        }
+
+        const effectType = forcedEffectType;
+
+        if (!this.effects[deckId]?.[effectType]) {
+            this.initEffects(deckId);
+        }
+
+        const effect = this.effects[deckId][effectType];
+        if (!effect) return;
+
+        const wasActive = this.isEffectActive(deckId, effectType);
+        const prevMix = this.params[deckId][effectType];
+
+        if (!wasActive) this._connectEffect(deckId, effectType);
+
+        const now = ctx.currentTime;
+
+        // Sincroniza o delay do eco ao BPM real da faixa (colcheia pontuada),
+        // conforme a doc de referência ("Eco: ... feedback sincronizado ao
+        // BPM da faixa"). ANTES o delayTime de _createEcho era fixo em
+        // 0.375s — só por coincidência isso é uma colcheia pontuada a
+        // exatos 120 BPM; em qualquer outra faixa o eco saía fora de tempo
+        // com a música (arrastando ou adiantando a cada repetição).
+        if (effectType === 'echo' && effect.delay) {
+            const bpm = deck?.getEffectiveBPM?.() || deck?.bpm || 120;
+            const beatSec = 60 / MixMaster.Utils.clamp(bpm, 40, 220);
+            const dottedEighthSec = MixMaster.Utils.clamp(beatSec * 0.75, 0.08, 1.9);
+            effect.delay.delayTime.cancelScheduledValues(now);
+            effect.delay.delayTime.setValueAtTime(dottedEighthSec, now);
+        }
+
+        // Densidade do eco: variantes "eco" pedem mais feedback (repiques
+        // densos, tipo lavagem); variantes "atraso" pedem menos (1-2 repiques
+        // nítidos, tipo slapback) — essa diferença de feedback é o que separa
+        // as duas famílias na doc de referência ("Eco" x "Atraso"). Guarda o
+        // valor anterior pra restaurar depois — sem isso, o botão manual de
+        // Eco do mixer (fora da transição) herdaria o feedback baixo de um
+        // 'atraso' usado antes.
+        let prevFeedback = null;
+        if (effectType === 'echo' && effect.feedback && opts.feedbackAmount != null) {
+            prevFeedback = effect.feedback.gain.value;
+            effect.feedback.gain.cancelScheduledValues(now);
+            effect.feedback.gain.setValueAtTime(MixMaster.Utils.clamp(opts.feedbackAmount, 0, 0.85), now);
+        }
+
+        effect.wetGain.gain.cancelScheduledValues(now);
+        effect.wetGain.gain.setValueAtTime(Math.max(prevMix, 0.75), now);
+        effect.wetGain.gain.setTargetAtTime(0.001, now, decaySec / 3);
+
+        const tailGain = ctx.createGain();
+        tailGain.gain.setValueAtTime(0.001, now);
+        tailGain.gain.linearRampToValueAtTime(1, now + 0.04);
+        tailGain.gain.setValueAtTime(1, now + tailDurationSec - 0.08);
+        tailGain.gain.linearRampToValueAtTime(0.001, now + tailDurationSec);
+
+        const tailSource = ctx.createBufferSource();
+        tailSource.buffer = tailBuffer;
+        tailSource.connect(tailGain);
+        tailGain.connect(effect.input);
+        tailSource.start(now);
+
+        const cleanupAt = now + tailDurationSec + decaySec;
+        setTimeout(() => {
+            try { tailSource.disconnect(); } catch (_) { /* ignore */ }
+            try { tailGain.disconnect(); } catch (_) { /* ignore */ }
+            if (!wasActive) {
+                this._disconnectEffect(deckId, effectType);
+                this.activeEffects[deckId][effectType] = false;
+            }
+            effect.wetGain.gain.setTargetAtTime(prevMix, ctx.currentTime, 0.08);
+            if (prevFeedback != null) {
+                effect.feedback.gain.setTargetAtTime(prevFeedback, ctx.currentTime, 0.08);
+            }
+        }, (cleanupAt - now) * 1000);
+    }
+
+    /**
+     * Burst de ruído branco filtrado (riser) — usado pela opção de Filtro
+     * "Saída de ruído final" (ruido_final). ANTES essa opção só reusava o
+     * mesmo sweep de "Passa-alta na metade da saída" (hp_metade_saida) sem
+     * nenhum som próprio, porque o gerador de ruído branco nunca tinha sido
+     * implementado (ver limitação documentada na doc técnica, seção
+     * "Limitações Técnicas e Roadmap"). Aqui ele soma essa textura por cima
+     * do MESMO sweep de filtro (chamado separadamente em automix.js e que
+     * continua rodando normalmente) em vez de substituí-lo, pra não
+     * regredir o comportamento já correto de hp_metade_saida.
+     * Textura: ruído branco com passa-alta subindo de ~800Hz a ~9kHz ao
+     * longo do burst (fica mais "fino"/assobiado conforme se aproxima do
+     * corte), com envelope de amplitude (ataque curto, sustain, queda no
+     * fim — clássico de riser de transição).
+     * @param {string} deckId - 'A' ou 'B' (deck de SAÍDA da transição)
+     * @param {Object} options - { triggerAt, durationSec, mix }
+     */
+    playNoiseBurst(deckId, options = {}) {
+        const chain = this.deckChains[deckId];
+        if (!chain || !this.engine?.ctx) return;
+
+        const ctx = this.engine.ctx;
+        const now = ctx.currentTime;
+        const triggerAt = Math.max(now, options.triggerAt ?? now);
+        const durationSec = MixMaster.Utils.clamp(options.durationSec ?? 1.2, 0.4, 3);
+        const mix = MixMaster.Utils.clamp(options.mix ?? 0.35, 0, 1);
+
+        const bufferSize = Math.max(1, Math.ceil(durationSec * ctx.sampleRate));
+        const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+        const source = ctx.createBufferSource();
+        source.buffer = noiseBuffer;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'highpass';
+        filter.Q.value = 0.9;
+        filter.frequency.setValueAtTime(800, triggerAt);
+        filter.frequency.exponentialRampToValueAtTime(9000, triggerAt + durationSec);
+
+        const envelope = ctx.createGain();
+        envelope.gain.setValueAtTime(0.0001, triggerAt);
+        envelope.gain.exponentialRampToValueAtTime(mix, triggerAt + durationSec * 0.15);
+        envelope.gain.setValueAtTime(mix, triggerAt + durationSec * 0.7);
+        envelope.gain.exponentialRampToValueAtTime(0.0001, triggerAt + durationSec);
+
+        source.connect(filter);
+        filter.connect(envelope);
+        // Mesmo ponto de mixagem do send de efeitos (pós-filtro do deck,
+        // antes do volumeNode) — o burst segue o crossfader/volume do deck
+        // de saída junto com o resto do sinal, em vez de tocar "por cima"
+        // de tudo, e some sozinho quando o crossfade terminar.
+        envelope.connect(chain.volumeNode);
+
+        source.start(triggerAt);
+        source.stop(triggerAt + durationSec + 0.05);
+        source.onended = () => {
+            try { filter.disconnect(); } catch (_) { /* ignore */ }
+            try { envelope.disconnect(); } catch (_) { /* ignore */ }
+        };
+    }
+
+    /**
+     * Variante de playFxTail() para a PRÉVIA de transição
+     * (automix.js#previewTransition): em vez de usar a instância de efeito
+     * PERSISTENTE de um deck real (this.effects[deckId], plugada em
+     * this.deckChains[deckId]), cria um reverb/eco TEMPORÁRIO e isolado,
+     * plugado direto no nó de destino informado pelo chamador (o bus da
+     * prévia) — assim a prévia nunca liga/desliga efeitos nos decks A/B de
+     * verdade nem deixa nada pendurado no grafo de áudio depois de acabar.
+     * `audioBuffer` é o buffer inteiro da faixa de saída (a prévia usa
+     * fromTrack.audioBuffer — um AudioBuffer puro, não um objeto Deck com
+     * getCurrentTime()/buffer "tocável" como playFxTail espera).
+     * Retorna uma função de limpeza; quem chama deve executá-la quando a
+     * prévia parar (naturalmente ou por intervenção do usuário) — ver
+     * automix.js#stopPreview.
+     * ANTES a prévia não tocava nenhum efeito: presets que só se
+     * diferenciam pelo Efeito (Surgir/Dissolver/Afterglow x Crossfade)
+     * soavam idênticos entre si na prévia, mesmo já sendo diferentes de
+     * verdade na transição ao vivo.
+     * @returns {Function|null} cleanup
+     */
+    previewFxTail(ctx, audioBuffer, destinationNode, options = {}) {
+        if (!ctx || !audioBuffer || !destinationNode) return null;
+
+        const variant = options.variant || 'reverb_final';
+        const tailDurationSec = Math.max(0.3, options.tailDurationSec ?? 1.5);
+        const isEchoVariant = variant.endsWith('_eco') || variant.endsWith('_atraso');
+        const decaySec = Math.max(0.05, options.decaySec ?? (isEchoVariant ? 2.6 : 2.0));
+        const triggerAt = Math.max(ctx.currentTime, options.triggerAt ?? ctx.currentTime);
+
+        const effect = isEchoVariant ? this._createEcho(ctx) : this._createReverb(ctx);
+        effect.output.connect(destinationNode);
+
+        if (isEchoVariant && effect.feedback && options.feedbackAmount != null) {
+            effect.feedback.gain.value = MixMaster.Utils.clamp(options.feedbackAmount, 0, 0.85);
+        }
+        if (isEchoVariant && effect.delay) {
+            const beatSec = 60 / MixMaster.Utils.clamp(options.bpm || 120, 40, 220);
+            effect.delay.delayTime.value = MixMaster.Utils.clamp(beatSec * 0.75, 0.08, 1.9);
+        }
+
+        effect.wetGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+        effect.wetGain.gain.setValueAtTime(0.85, triggerAt);
+        effect.wetGain.gain.setTargetAtTime(0.001, triggerAt, decaySec / 3);
+
+        const tailStart = Math.max(0, audioBuffer.duration - tailDurationSec);
+        const tailSource = ctx.createBufferSource();
+        tailSource.buffer = audioBuffer;
+        const tailGain = ctx.createGain();
+        tailGain.gain.setValueAtTime(0.0001, triggerAt);
+        tailGain.gain.linearRampToValueAtTime(1, triggerAt + 0.04);
+        tailSource.connect(tailGain);
+        tailGain.connect(effect.input);
+        try {
+            tailSource.start(triggerAt, tailStart, tailDurationSec);
+        } catch (err) {
+            MixMaster.Logger?.warn('effects', 'Falha ao iniciar cauda de prévia', err);
+        }
+
+        return () => {
+            try { tailSource.stop(); } catch (_) { /* já parado/terminado */ }
+            try { tailSource.disconnect(); } catch (_) { /* ignore */ }
+            try { tailGain.disconnect(); } catch (_) { /* ignore */ }
+            try { effect.output.disconnect(); } catch (_) { /* ignore */ }
+            try { effect.delay?.disconnect(); } catch (_) { /* ignore */ }
+            try { effect.feedback?.disconnect(); } catch (_) { /* ignore */ }
+            try { effect.damp?.disconnect(); } catch (_) { /* ignore */ }
+            try { effect.convolver?.disconnect(); } catch (_) { /* ignore */ }
+        };
+    }
     
     // ---- CRIADORES DE EFEITOS ----
     
@@ -175,8 +433,14 @@ window.MixMaster.Effects = class Effects extends MixMaster.EventEmitter {
         for (let ch = 0; ch < 2; ch++) {
             const data = impulse.getChannelData(ch);
             for (let i = 0; i < length; i++) {
-                // Decaimento exponencial simula a absorção natural de um ambiente
-                data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 2);
+                // Decaimento exponencial de verdade (e^-t) simula a absorção
+                // natural de um ambiente — antes usava Math.pow(1 - i/length, 2),
+                // uma parábola decrescente, não uma exponencial (o comentário
+                // já dizia "exponencial", a fórmula que não era). -6.5 no
+                // expoente deixa a cauda ~-56dB abaixo do início ao fim do
+                // buffer de 2s, uma cauda audível mas sem prolongar demais.
+                const t = i / length;
+                data[i] = (Math.random() * 2 - 1) * Math.exp(-t * 6.5);
             }
         }
         convolver.buffer = impulse;

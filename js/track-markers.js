@@ -42,13 +42,13 @@ MixMaster.TrackMarkers = class TrackMarkers {
         this._scheduleSave();
     }
 
-    _scheduleSave() {
+    _scheduleSave(delay = 300) {
         clearTimeout(this._saveTimer);
         this._saveTimer = setTimeout(() => {
             MixMaster.Storage.saveTrackMarkers(this._cache).catch(err => {
                 MixMaster.Logger.error('markers', 'Erro ao salvar markers', err, true);
             });
-        }, 300);
+        }, delay);
     }
 
     async flushStorage() {
@@ -69,17 +69,18 @@ MixMaster.TrackMarkers = class TrackMarkers {
 
     saveMarkersDebounced(key, data, delay = 300) {
         if (!key) return;
-        clearTimeout(this._saveTimer);
-        this._saveTimer = setTimeout(() => this.saveMarkers(key, data), delay);
+        this._cache[key] = data;
+        this._scheduleSave(delay);
     }
 
     captureFromDeck(deck) {
+        const loop = deck._preAutoLoopState || deck;
         return {
             hotCues: deck.hotCues.map(c => c ? { time: c.time, color: c.color } : null),
-            loopIn: deck.loopIn,
-            loopOut: deck.loopOut,
-            loopActive: deck.loopActive,
-            loopBeats: deck.loopBeats,
+            loopIn: loop.loopIn,
+            loopOut: loop.loopOut,
+            loopActive: loop.loopActive,
+            loopBeats: loop.loopBeats,
             cuePoint: deck.cuePoint
         };
     }
@@ -129,6 +130,7 @@ MixMaster.TrackMarkers = class TrackMarkers {
 
     async exportAll() {
         await this._ready;
+        await this.flushStorage();
         return { ...this._cache };
     }
 

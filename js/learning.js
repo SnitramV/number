@@ -75,7 +75,7 @@ MixMaster.LearningMode = class LearningMode {
         const lessons = {
             intro: `
                 <div class="lesson">
-                    <h3>🎓 Bem-vindo ao MixMaster DJ!</h3>
+                    <h3>Bem-vindo ao MixMaster DJ!</h3>
                     <p>Aqui você vai aprender os fundamentos de DJ, desde o básico até técnicas avançadas.</p>
                     
                     <div class="lesson-section">
@@ -121,7 +121,7 @@ MixMaster.LearningMode = class LearningMode {
 
                     <div class="lesson-action">
                         <button class="btn-lesson-action" onclick="window.MixMaster.app?.learning.completeLesson('intro')">
-                            ✅ Entendi! Próxima lição
+                            Entendi — Próxima lição
                         </button>
                     </div>
                 </div>
@@ -129,7 +129,7 @@ MixMaster.LearningMode = class LearningMode {
 
             beatmatch: `
                 <div class="lesson">
-                    <h3>🥁 Beatmatching — Alinhando o Tempo</h3>
+                    <h3>Beatmatching — Alinhando o Tempo</h3>
                     <p>Beatmatching é a habilidade fundamental de todo DJ: sincronizar o BPM de duas músicas.</p>
 
                     <div class="lesson-section">
@@ -162,25 +162,25 @@ MixMaster.LearningMode = class LearningMode {
                             </div>
                             <div class="lesson-step">
                                 <span class="step-number">4</span>
-                                <div>Ou simplesmente aperte <strong>SYNC</strong> para sincronização automática! 🎯</div>
+                                <div>Ou simplesmente aperte <strong>SYNC</strong> para sincronização automática.</div>
                             </div>
                         </div>
                     </div>
 
                     <div class="lesson-challenge">
-                        <h4>🏆 Mini Desafio: Beatmatch Manual</h4>
+                        <h4>Mini Desafio: Beatmatch Manual</h4>
                         <p>Carregue duas músicas e tente alinhar o BPM manualmente usando o pitch fader (sem usar SYNC!).</p>
                         <p>Meta: Deixe a diferença de BPM menor que 1.0</p>
                         <button class="btn-lesson-challenge" id="btn-challenge-beatmatch" 
                             onclick="window.MixMaster.app?.learning.startBeatmatchChallenge()">
-                            🎯 Iniciar Desafio
+                            Iniciar Desafio
                         </button>
                         <div id="challenge-beatmatch-result" class="challenge-result hidden"></div>
                     </div>
 
                     <div class="lesson-action">
                         <button class="btn-lesson-action" onclick="window.MixMaster.app?.learning.completeLesson('beatmatch')">
-                            ✅ Concluir lição
+                            Concluir lição
                         </button>
                     </div>
                 </div>
@@ -188,26 +188,26 @@ MixMaster.LearningMode = class LearningMode {
 
             transition: `
                 <div class="lesson">
-                    <h3>🔄 Transições — A Arte de Mixar</h3>
+                    <h3>Transições — A Arte de Mixar</h3>
                     <p>Uma boa transição é quando o público nem percebe a troca de música.</p>
 
                     <div class="lesson-section">
                         <h4>Tipos de Transição</h4>
                         <div class="transition-types">
                             <div class="transition-type">
-                                <h5>🎚️ Crossfade Simples</h5>
+                                <h5>Crossfade Simples</h5>
                                 <p>Mova o crossfader lentamente de um deck para o outro. Ideal para iniciantes.</p>
                             </div>
                             <div class="transition-type">
-                                <h5>🎛️ EQ Mixing</h5>
+                                <h5>EQ Mixing</h5>
                                 <p>A técnica profissional: troque os graves entre os decks gradualmente. Corte o LOW do track novo, depois vá trocando.</p>
                             </div>
                             <div class="transition-type">
-                                <h5>✨ Efeito + Cut</h5>
+                                <h5>Efeito + Cut</h5>
                                 <p>Aplique Echo ou Reverb no track que sai, depois faça um corte seco para o novo track.</p>
                             </div>
                             <div class="transition-type">
-                                <h5>🔁 Loop + Blend</h5>
+                                <h5>Loop + Blend</h5>
                                 <p>Coloque um loop na seção de saída, mixe o novo track, e retire o loop quando estiver pronto.</p>
                             </div>
                         </div>
@@ -226,17 +226,17 @@ MixMaster.LearningMode = class LearningMode {
                     </div>
 
                     <div class="lesson-challenge">
-                        <h4>🏆 Desafio: Transição Suave</h4>
+                        <h4>Desafio: Transição Suave</h4>
                         <p>Faça uma transição usando EQ mixing. A IA vai avaliar sua performance!</p>
                         <button class="btn-lesson-challenge" onclick="window.MixMaster.app?.learning.startTransitionChallenge()">
-                            🎯 Iniciar Desafio
+                            Iniciar Desafio
                         </button>
                         <div id="challenge-transition-result" class="challenge-result hidden"></div>
                     </div>
 
                     <div class="lesson-action">
                         <button class="btn-lesson-action" onclick="window.MixMaster.app?.learning.completeLesson('transition')">
-                            ✅ Concluir lição
+                            Concluir lição
                         </button>
                     </div>
                 </div>
@@ -244,25 +244,25 @@ MixMaster.LearningMode = class LearningMode {
 
             eq: `
                 <div class="lesson">
-                    <h3>🎛️ Equalização — Controlando as Frequências</h3>
+                    <h3>Equalização — Controlando as Frequências</h3>
 
                     <div class="lesson-section">
                         <h4>As 3 Bandas do EQ</h4>
                         <div class="eq-bands">
                             <div class="eq-band" style="border-color:#ff6b6b">
-                                <h5>🔴 LOW (Grave)</h5>
+                                <h5>LOW (Grave)</h5>
                                 <p>Kick drum, bass line, sub-bass. É a "força" da música. <strong>Frequências: 20-250 Hz</strong></p>
-                                <p class="eq-tip">💡 Durante transições, nunca deixe os graves de ambos os decks no máximo!</p>
+                                <p class="eq-tip">Durante transições, nunca deixe os graves de ambos os decks no máximo.</p>
                             </div>
                             <div class="eq-band" style="border-color:#51cf66">
-                                <h5>🟢 MID (Médio)</h5>
+                                <h5>MID (Médio)</h5>
                                 <p>Vocais, melodias, sintetizadores. O "corpo" da música. <strong>Frequências: 250-4000 Hz</strong></p>
-                                <p class="eq-tip">💡 Reduza os mids para criar espaço durante a transição.</p>
+                                <p class="eq-tip">Reduza os mids para criar espaço durante a transição.</p>
                             </div>
                             <div class="eq-band" style="border-color:#339af0">
-                                <h5>🔵 HIGH (Agudo)</h5>
+                                <h5>HIGH (Agudo)</h5>
                                 <p>Hi-hats, pratos, brilho. A "presença" da música. <strong>Frequências: 4000-20000 Hz</strong></p>
-                                <p class="eq-tip">💡 Cortar os agudos cria um efeito de "abafar" a música.</p>
+                                <p class="eq-tip">Cortar os agudos cria um efeito de abafar a música.</p>
                             </div>
                         </div>
                     </div>
@@ -280,7 +280,7 @@ MixMaster.LearningMode = class LearningMode {
 
                     <div class="lesson-action">
                         <button class="btn-lesson-action" onclick="window.MixMaster.app?.learning.completeLesson('eq')">
-                            ✅ Concluir lição
+                            Concluir lição
                         </button>
                     </div>
                 </div>
@@ -288,35 +288,35 @@ MixMaster.LearningMode = class LearningMode {
 
             effects: `
                 <div class="lesson">
-                    <h3>✨ Efeitos — Adicionando Criatividade</h3>
+                    <h3>Efeitos — Adicionando Criatividade</h3>
 
                     <div class="lesson-section">
                         <h4>Efeitos Disponíveis</h4>
                         <div class="effects-guide">
                             <div class="effect-guide-item">
-                                <h5>🔊 ECHO</h5>
+                                <h5>ECHO</h5>
                                 <p>Repete o som com atraso, criando um efeito de eco. Ótimo para transições e drops.</p>
-                                <p class="effect-when">🎯 Quando usar: Antes de pausar ou sair de uma faixa.</p>
+                                <p class="effect-when">Quando usar: Antes de pausar ou sair de uma faixa.</p>
                             </div>
                             <div class="effect-guide-item">
-                                <h5>🏛️ REVERB</h5>
+                                <h5>REVERB</h5>
                                 <p>Adiciona sensação de espaço, como se a música estivesse em uma sala grande.</p>
-                                <p class="effect-when">🎯 Quando usar: Para dar profundidade durante breakdowns.</p>
+                                <p class="effect-when">Quando usar: Para dar profundidade durante breakdowns.</p>
                             </div>
                             <div class="effect-guide-item">
-                                <h5>⏱️ DELAY</h5>
+                                <h5>DELAY</h5>
                                 <p>Similar ao echo, mas com repetições mais rítmicas e controladas.</p>
-                                <p class="effect-when">🎯 Quando usar: Em seções rítmicas para criar textura.</p>
+                                <p class="effect-when">Quando usar: Em seções rítmicas para criar textura.</p>
                             </div>
                             <div class="effect-guide-item">
-                                <h5>🌊 FLANGER</h5>
+                                <h5>FLANGER</h5>
                                 <p>Cria um som "varrendo" as frequências, como um jato passando.</p>
-                                <p class="effect-when">🎯 Quando usar: Para build-ups e transições dramáticas.</p>
+                                <p class="effect-when">Quando usar: Para build-ups e transições dramáticas.</p>
                             </div>
                             <div class="effect-guide-item">
-                                <h5>🎭 PHASER</h5>
+                                <h5>PHASER</h5>
                                 <p>Similar ao flanger, mas mais sutil. Cria um efeito de ondulação no som.</p>
-                                <p class="effect-when">🎯 Quando usar: Para adicionar movimento suave a uma seção.</p>
+                                <p class="effect-when">Quando usar: Para adicionar movimento suave a uma seção.</p>
                             </div>
                         </div>
                     </div>
@@ -333,7 +333,7 @@ MixMaster.LearningMode = class LearningMode {
 
                     <div class="lesson-action">
                         <button class="btn-lesson-action" onclick="window.MixMaster.app?.learning.completeLesson('effects')">
-                            ✅ Concluir lição
+                            Concluir lição
                         </button>
                     </div>
                 </div>
@@ -341,12 +341,12 @@ MixMaster.LearningMode = class LearningMode {
 
             challenge: `
                 <div class="lesson">
-                    <h3>🏆 Desafios de Mixagem</h3>
+                    <h3>Desafios de Mixagem</h3>
                     <p>Teste suas habilidades com desafios práticos!</p>
 
                     <div class="challenges-grid">
                         <div class="challenge-card">
-                            <div class="challenge-icon">🥁</div>
+                            <div class="challenge-icon">${MixMaster.Utils.iconHtml('target', 'icon icon-lg')}</div>
                             <h4>Beatmatch Manual</h4>
                             <p>Alinhe o BPM de dois tracks usando apenas o pitch fader.</p>
                             <p class="challenge-goal">Meta: Diferença < 1.0 BPM</p>
@@ -356,7 +356,7 @@ MixMaster.LearningMode = class LearningMode {
                         </div>
 
                         <div class="challenge-card">
-                            <div class="challenge-icon">🔄</div>
+                            <div class="challenge-icon">${MixMaster.Utils.iconHtml('refresh', 'icon icon-lg')}</div>
                             <h4>Transição Suave</h4>
                             <p>Faça uma transição completa entre dois tracks sem clipping.</p>
                             <p class="challenge-goal">Meta: Pontuação > 70</p>
@@ -366,7 +366,7 @@ MixMaster.LearningMode = class LearningMode {
                         </div>
 
                         <div class="challenge-card">
-                            <div class="challenge-icon">🎛️</div>
+                            <div class="challenge-icon">${MixMaster.Utils.iconHtml('sliders', 'icon icon-lg')}</div>
                             <h4>EQ Master</h4>
                             <p>Faça uma transição usando apenas EQ, sem usar o crossfader.</p>
                             <p class="challenge-goal">Meta: Transição sem graves conflitantes</p>
@@ -377,7 +377,7 @@ MixMaster.LearningMode = class LearningMode {
                     </div>
 
                     <div class="score-summary">
-                        <h4>📊 Sua Pontuação Total</h4>
+                        <h4>Sua Pontuação Total</h4>
                         <div class="total-score" id="total-score-display">${this.score}</div>
                         <div class="score-breakdown" id="score-breakdown">
                             <!-- Preenchido dinamicamente -->
@@ -402,7 +402,7 @@ MixMaster.LearningMode = class LearningMode {
         if (breakdown) {
             breakdown.innerHTML = Object.entries(this.lessons).map(([id, lesson]) =>
                 `<div class="score-item ${lesson.completed ? 'completed' : ''}">
-                    ${lesson.completed ? '✅' : '⬜'} ${lesson.title}: ${lesson.score} pts
+                    ${lesson.completed ? 'Concluída' : 'Pendente'} — ${lesson.title}: ${lesson.score} pts
                 </div>`
             ).join('');
         }
@@ -421,7 +421,7 @@ MixMaster.LearningMode = class LearningMode {
         }
 
         this.challengeActive = true;
-        MixMaster.Utils.showNotification('🏆 Desafio iniciado! Alinhe os BPMs manualmente.', 'info');
+        MixMaster.Utils.showNotification('Desafio iniciado! Alinhe os BPMs manualmente.', 'info');
 
         // Verificar a cada 2 segundos
         let checkCount = 0;
@@ -441,13 +441,13 @@ MixMaster.LearningMode = class LearningMode {
                     resultEl.classList.remove('hidden');
                     resultEl.innerHTML = `
                         <div class="challenge-success">
-                            🎉 Parabéns! Beatmatch perfeito!<br>
+                            Parabéns! Beatmatch perfeito!<br>
                             Diferença: ${bpmDiff.toFixed(2)} BPM<br>
                             Pontuação: +${points} pts
                         </div>
                     `;
                 }
-                MixMaster.Utils.showNotification(`🎉 Desafio completo! +${points} pontos`, 'success');
+                MixMaster.Utils.showNotification(`Desafio completo! +${points} pontos`, 'success');
                 return;
             }
 
@@ -458,12 +458,12 @@ MixMaster.LearningMode = class LearningMode {
                     resultEl.classList.remove('hidden');
                     resultEl.innerHTML = `
                         <div class="challenge-fail">
-                            ⏰ Tempo esgotado! Diferença: ${bpmDiff.toFixed(2)} BPM<br>
+                            Tempo esgotado! Diferença: ${bpmDiff.toFixed(2)} BPM<br>
                             Tente novamente!
                         </div>
                     `;
                 }
-                MixMaster.Utils.showNotification('⏰ Tempo esgotado. Tente novamente!', 'warning');
+                MixMaster.Utils.showNotification('Tempo esgotado. Tente novamente!', 'warning');
             }
         }, 2000);
     }
@@ -478,7 +478,7 @@ MixMaster.LearningMode = class LearningMode {
         }
 
         this.challengeActive = true;
-        MixMaster.Utils.showNotification('🏆 Desafio de transição! Faça uma mixagem suave entre os decks.', 'info');
+        MixMaster.Utils.showNotification('Desafio de transição! Faça uma mixagem suave entre os decks.', 'info');
 
         // Avaliar após 30 segundos
         this.challengeTimer = setTimeout(() => {
@@ -493,7 +493,7 @@ MixMaster.LearningMode = class LearningMode {
                 resultEl.classList.remove('hidden');
                 resultEl.innerHTML = `
                     <div class="challenge-${points > 70 ? 'success' : points > 40 ? 'partial' : 'fail'}">
-                        ${points > 70 ? '🎉 Excelente!' : points > 40 ? '👍 Bom trabalho!' : '💪 Continue praticando!'}<br>
+                        ${points > 70 ? 'Excelente!' : points > 40 ? 'Bom trabalho!' : 'Continue praticando!'}<br>
                         BPM Sync: ${evaluation.bpmSync}/30<br>
                         Key Match: ${evaluation.keyMatch}/20<br>
                         Volume: ${evaluation.volumeBalance}/20<br>
@@ -508,7 +508,7 @@ MixMaster.LearningMode = class LearningMode {
     }
 
     startEQChallenge() {
-        MixMaster.Utils.showNotification('🎛️ Desafio EQ: Faça uma transição usando apenas os EQs!', 'info');
+        MixMaster.Utils.showNotification('Desafio EQ: Faça uma transição usando apenas os EQs!', 'info');
         // Este desafio é mais observacional
         this.challengeActive = true;
         this.challengeTimer = setTimeout(() => {
@@ -536,7 +536,7 @@ MixMaster.LearningMode = class LearningMode {
         if (!this.lessons[lessonId].completed) {
             this.lessons[lessonId].completed = true;
             this.addScore(lessonId, 10); // Bônus por completar lição
-            MixMaster.Utils.showNotification(`✅ Lição "${this.lessons[lessonId].title}" concluída!`, 'success');
+            MixMaster.Utils.showNotification(`Lição "${this.lessons[lessonId].title}" concluída!`, 'success');
         }
         this._updateProgress();
         this._saveProgress();
@@ -597,8 +597,16 @@ MixMaster.LearningMode = class LearningMode {
         }, 200);
     }
 
+    async flushStorage() {
+        clearTimeout(this._saveTimer);
+        await MixMaster.Storage.saveLearning({ lessons: this.lessons, score: this.score, currentLesson: this.currentLesson });
+    }
+
     async _loadProgress() {
         try {
+            for (const lesson of Object.values(this.lessons)) { lesson.completed = false; lesson.score = 0; }
+            this.score = 0;
+            this.currentLesson = 'intro';
             const data = await MixMaster.Storage.getLearning();
             if (data) {
                 Object.assign(this.lessons, data.lessons || {});

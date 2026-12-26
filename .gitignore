@@ -1,1 +1,8 @@
-node_modules/   
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+
+# Segredos locais — nunca versionar. Use .env.example como referência.
+.env

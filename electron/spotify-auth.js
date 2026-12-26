@@ -56,19 +56,105 @@ class SpotifyAuth {
         return this.clientId;
     }
 
+    _fallbackKeyPath() {
+        return path.join(this.userDataPath, 'spotify-key.bin');
+    }
+
+    // Chave local só usada quando o Electron safeStorage não está
+    // disponível (comum em Linux sem keyring/libsecret configurado).
+    // Gerada uma vez e salva com permissão restrita ao dono do arquivo
+    // (0600) — não é tão forte quanto a criptografia integrada ao SO
+    // (Keychain/DPAPI/libsecret), já que a chave fica no disco ao lado do
+    // dado cifrado, mas é estritamente melhor que o Base64 puro de antes,
+    // que não era criptografia nenhuma: qualquer um que abrisse o arquivo
+    // lia o refresh token direto em texto.
+    _getOrCreateFallbackKey() {
+        const keyPath = this._fallbackKeyPath();
+        try {
+            if (fs.existsSync(keyPath)) {
+                return fs.readFileSync(keyPath);
+            }
+        } catch (err) {
+            console.warn('Spotify fallback key load:', err.message);
+        }
+        const key = crypto.randomBytes(32);
+        try {
+            fs.writeFileSync(keyPath, key, { mode: 0o600 });
+        } catch (err) {
+            console.warn('Spotify fallback key save:', err.message);
+        }
+        return key;
+    }
+
+    _encryptFallback(value) {
+        const key = this._getOrCreateFallbackKey();
+        const iv = crypto.randomBytes(12);
+        const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+        const ciphertext = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
+        const authTag = cipher.getAuthTag();
+        const packed = Buffer.concat([iv, authTag, ciphertext]).toString('base64');
+        return { encrypted: 'aes-fallback', data: packed };
+    }
+
+    _decryptFallback(packedBase64) {
+        const key = this._getOrCreateFallbackKey();
+        const packed = Buffer.from(packedBase64, 'base64');
+        const iv = packed.subarray(0, 12);
+        const authTag = packed.subarray(12, 28);
+        const ciphertext = packed.subarray(28);
+        const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+        decipher.setAuthTag(authTag);
+        return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
+    }
+
     _encrypt(value) {
         if (safeStorage.isEncryptionAvailable()) {
             return { encrypted: true, data: safeStorage.encryptString(value).toString('base64') };
         }
-        return { encrypted: false, data: Buffer.from(value, 'utf8').toString('base64') };
+        // Sem criptografia do SO disponível — usa o fallback local com
+        // AES-256-GCM em vez de só Base64 (que não protege nada contra
+        // alguém lendo o arquivo diretamente).
+        console.warn('Spotify: safeStorage indisponível neste sistema — usando criptografia local de fallback (menos forte que a do SO, mas real).');
+        try {
+            return this._encryptFallback(value);
+        } catch (err) {
+            console.warn('Spotify: fallback de criptografia falhou, salvando sem criptografar:', err.message);
+            return { encrypted: false, data: Buffer.from(value, 'utf8').toString('base64') };
+        }
     }
 
     _decrypt(stored) {
         if (!stored?.data) return null;
-        if (stored.encrypted && safeStorage.isEncryptionAvailable()) {
+
+        if (stored.encrypted === true) {
+            if (!safeStorage.isEncryptionAvailable()) {
+                // Token foi salvo com criptografia do SO, mas o SO não
+                // consegue mais decifrar (ex: ambiente/keyring mudou desde
+                // então). Não existe forma de reverter isso sem a API do
+                // SO — melhor forçar reconexão do que devolver lixo.
+                console.warn('Spotify: token criptografado pelo SO, mas safeStorage não está mais disponível — será preciso reconectar.');
+                return null;
+            }
             return safeStorage.decryptString(Buffer.from(stored.data, 'base64'));
         }
-        return Buffer.from(stored.data, 'base64').toString('utf8');
+
+        if (stored.encrypted === 'aes-fallback') {
+            try {
+                return this._decryptFallback(stored.data);
+            } catch (err) {
+                console.warn('Spotify: falha ao decifrar com a chave de fallback:', err.message);
+                return null;
+            }
+        }
+
+        // stored.encrypted === false: dado legado de versões anteriores a
+        // esta correção, salvo só em Base64 sem nenhuma criptografia real.
+        // Mantido pra não deslogar quem já tinha conectado antes.
+        try {
+            return Buffer.from(stored.data, 'base64').toString('utf8');
+        } catch (err) {
+            return null;
+        }
     }
 
     _loadTokens() {
@@ -187,7 +273,14 @@ class SpotifyAuth {
             });
 
             server.on('error', (err) => {
-                finish({ ok: false, error: `Servidor OAuth: ${err.message}` });
+                if (err.code === 'EADDRINUSE') {
+                    finish({
+                        ok: false,
+                        error: 'Porta 4387 em uso. Feche outros apps e tente novamente.'
+                    });
+                } else {
+                    finish({ ok: false, error: `Servidor OAuth: ${err.message}` });
+                }
             });
 
             server.listen(4387, '127.0.0.1', () => {

@@ -1,0 +1,7 @@
+YAMNet TF.js model, version 1, published by Google.
+Source: https://www.kaggle.com/models/google/yamnet/tfJs/tfjs/1
+Download: https://www.kaggle.com/api/v1/models/google/yamnet/tfJs/tfjs/1/download
+Archive SHA256: 604467f7ce0900a27a05f274c7e7a46effbb936788a7cee84648238de5c97c82
+License: Apache License 2.0 (see LICENSE).
+Runtime: TensorFlow.js 4.22.0, installed through package-lock.json.
+Reinstall with: npm run setup:model
